@@ -12,8 +12,8 @@ import java.time.LocalDateTime;
  *
  * 坊市是魔宗唯一的「玩家 ↔ NPC」交易场：
  *   摊主（NPC：噬魂老魔 / 白骨夫人 / 鬼手药王 ……）摆摊卖货，
- *   弟子用灵石买下——法宝/残篇/神通入储物空间，功法免贡收录，丹药当场服用。
- *   卖光后由 MarketService 自动补货，坊市永不冷清。
+ *   弟子用灵石买下——法宝/残篇/神通/妖兽材料入储物空间，功法免贡收录，丹药当场服用。
+ *   妖兽材料可在储物空间服用增修为，或作器胚炼成法宝；卖光后 MarketService 自动补货。
  */
 @Data
 @TableName("market_item")
@@ -35,7 +35,7 @@ public class MarketItem {
     /** 货品介绍（摊主吆喝） */
     private String description;
 
-    /** 类型：artifact 法宝 / technique 功法 / divine_ability 神通 / pill 丹药 */
+    /** 类型：artifact 法宝 / technique 功法 / divine_ability 神通 / pill 丹药 / material 妖兽材料 */
     private String itemType;
 
     /** 品阶：黄阶 / 玄阶 / 地阶 / 天阶 */

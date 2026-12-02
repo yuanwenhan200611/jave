@@ -14,6 +14,7 @@ import java.util.Map;
  *   GET  /api/market/list?username=xxx&category=all   坊市货架（含灵石余额 / 可寄售藏品）
  *   GET  /api/market/orders?username=xxx              我的交易手札
  *   POST /api/market/buy                              买货 { username, itemId }
+ *   POST /api/market/use-material                     妖兽材料服用/炼宝 { username, rewardId, action }
  *   POST /api/market/sell                             寄售回购 { username, rewardId }
  *   POST /api/market/list-item                        自行挂单 { username, rewardId, price }
  *   POST /api/market/cancel                          撤单 { username, itemId }
@@ -54,7 +55,7 @@ public class MarketController {
         }
     }
 
-    /** 买货：扣灵石 → 法宝/残篇/神通入储物空间，功法免贡收录，丹药当场服用 */
+    /** 买货：扣灵石 → 法宝/残篇/神通/妖兽材料入储物空间，功法免贡收录，丹药当场服用 */
     @PostMapping("/buy")
     public Result<Map<String, Object>> buy(@RequestBody Map<String, Object> body) {
         try {
@@ -68,7 +69,22 @@ public class MarketController {
         }
     }
 
-    /** 寄售回购：储物空间里的法宝/残篇/神通卖给坊市牙人换灵石 */
+    /** 妖兽材料：consume 服用增修为 / forge 炼宝成法器（材料随即消耗） */
+    @PostMapping("/use-material")
+    public Result<Map<String, Object>> useMaterial(@RequestBody Map<String, Object> body) {
+        try {
+            String username = body == null ? null : String.valueOf(body.get("username"));
+            Long rewardId = asLong(body == null ? null : body.get("rewardId"), "材料编号不合法");
+            String action = body == null ? null : String.valueOf(body.get("action"));
+            return Result.ok(marketService.useMaterial(username, rewardId, action));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        } catch (Exception e) {
+            return Result.error(marketInitHint());
+        }
+    }
+
+    /** 寄售回购：储物空间里的法宝/残篇/神通/妖兽材料卖给坊市牙人换灵石 */
     @PostMapping("/sell")
     public Result<Map<String, Object>> sell(@RequestBody Map<String, Object> body) {
         try {

@@ -107,8 +107,25 @@ jave-main/
   - 私摊成交：其他弟子买走时双向结算（买家 -price、卖家 +price、各记一条 market_order）；自家摊位不可自买自卖
   - 游方散修：每次 GET /list 有 18% 概率挑走一件「价格 ≤ 估价×1.5」的玩家私摊，单人也有成交机会
   - GET /api/market/orders?username= → 交易手札（market_order，buy/sell 流水）
-  - 摊位货品存 `market_item`（NPC 摊主：噬魂老魔/白骨夫人/鬼手药王/玄阴子… + 玩家私摊 seller_type=user / reward_id 关联藏品），在售 NPC 货 < 10 件时 MarketService.restock() 自动随机补货；
+  - 摊位货品存 `market_item`（NPC 摊主：噬魂老魔/白骨夫人/鬼手药王/玄阴子… + 玩家私摊 seller_type=user / reward_id 关联藏品），在售 NPC 货 < 20 件时 MarketService.restock() 自动随机补货；
     品阶权重 黄50/玄30/地15/天5，价格按品阶×类型系数；药名/价格/概率全硬编码在 MarketService。
+  - **货品目录与说明（2026-12-02 二轮扩充）**：`MarketService` 里的 `GOODS_POOL` / `MATERIALS` 是唯一货品目录——
+    法宝 16、残篇 9、神通 16、丹药 46、功法 16、妖兽材料 44，每件货品的 `description` 都写清功效 / 用法 / 入手去向，
+    前端货架不再截断说明。随机上架权重：材料 7、丹药 5、法宝 3、功法 2、神通 2、残篇 1（20 席循环），`MIN_STOCK=20`。
+    加新货只改这两个池子（`FORGE_PRODUCTS` / `MATERIAL_EDIBLE` / `FORGE_ONLY_REASON` 都由 MATERIALS 自动生成），
+    别在 SQL 种子里堆货——`start.bat` 执行的 `sql/ensure_db.sql` 每次启动都会清掉旧 NPC 在售货架，
+    下次访问由 `restock()` 按新目录补满；玩家私摊不动。
+  - **妖兽材料（2026-12-02 新增）**：`itemType=material` / `secret_reward.reward_type=material`。
+    买下后入储物空间（自动服用的是 `pill`，材料不会当场用掉），可在坊市「寄售货栈」或洞府「储物空间」上二选一：
+    `POST /api/market/use-material { username, rewardId, action }`，`action=consume` 熔为修为（`cultivationService.settle`,
+    methodKey=market，收益约为同阶丹药八成），`action=forge` 消耗材料炼成同品阶法器（`secret_reward`，可再卖/挂私摊）。
+    两种操作都把原 `secret_reward.status` 置 1，不可重复；品阶按 rarity 折算（common/黄、uncommon/玄、rare/地、epic+legendary/天）。
+    **材料分两类（2026-12-02 二轮）**：`m()` 建「可服用 + 可炼宝」（28 种），`mf()` 建「只可炼宝」（16 种，写清不可入口的缘由，
+    如玄铁犀甲/毒蝎尾针/雷鹏羽/幻蝶翅粉）。`MATERIAL_EDIBLE` 是唯一判定口径：`itemCard` / `sellableCards` 输出 `edible`，
+    坊市卡片与洞府「储物空间」据此隐藏「服用」按钮；后端 `useMaterial(consume)` 也按它拒绝（`FORGE_ONLY_REASON` 给出提示）。
+    货架说明里「服用：」与「只可炼宝」是文案标记——`SecretService.storageCards` 靠 detail 判断 edible，改文案别删这两个关键词。
+    材料名 → 炼宝产物名的映射在 `MATERIALS` 的 `product` 字段，`FORGE_PRODUCTS` 自动生成，改材料名要同步改产物。
+    可交易类型常量 `TRADEABLE_TYPES`（含 material）统一管估价回购 / 私摊 / 寄售列表，新增类型记得加进去。
   - 灵石账本：买卖都记 `forum_income`（source=market，买为负、卖为正），因此 CultivationService.stonesBalance 与洞府余额口径自动一致，不需要改动。
 - **后端强依赖 MySQL**：`jdbc:mysql://localhost:3306/login_db`，用户 `root`，密码 `123456`。
   → **本机已安装 MySQL 8 且开机自启**（客户端在 `C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe`）。

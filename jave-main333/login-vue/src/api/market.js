@@ -47,6 +47,14 @@ export function buyMarketItem(username, itemId) {
   return request('/api/market/buy', { method: 'POST', body: { username, itemId } })
 }
 
+/** 妖兽材料：consume 服用增修为 / forge 炼宝成法器（材料消耗） */
+export function useMarketMaterial(username, rewardId, action) {
+  return request('/api/market/use-material', {
+    method: 'POST',
+    body: { username, rewardId, action }
+  })
+}
+
 /** 寄售回购：把储物空间的藏品卖给坊市牙人换灵石 */
 export function sellMarketItem(username, rewardId) {
   return request('/api/market/sell', { method: 'POST', body: { username, rewardId } })

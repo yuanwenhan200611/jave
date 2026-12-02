@@ -40,6 +40,11 @@
         </button>
       </div>
 
+      <p class="market-tip">
+        丹药买下即服、修为立涨；功法免贡收录功法阁；妖兽材料入储物空间后，标「<b>可服用</b>」的
+        既能<b>服用</b>增修为也能<b>炼宝</b>，标「<b>仅可炼宝</b>」的性烈伤身、只可入炉化为同阶法器。
+      </p>
+
       <p v-if="error" class="empty">{{ error }}</p>
       <p v-else-if="loading" class="empty">掌灯看货中……</p>
       <p v-else-if="!items.length" class="empty">此摊货已售罄，稍后再来（摊主正在补货）</p>
@@ -55,10 +60,15 @@
                 <span v-if="item.grade" class="grade-badge">{{ item.grade }}</span>
                 <span class="type-tag">{{ typeLabel(item.itemType) }}</span>
                 <span class="rarity-tag" :class="'r-' + (item.rarity || 'common')">{{ rarityText(item.rarity) }}</span>
+                <span
+                  v-if="item.itemType === 'material'"
+                  class="use-tag"
+                  :class="{ 'forge-only': item.edible === false }"
+                >{{ item.edible === false ? '仅可炼宝' : '可服用 / 可炼宝' }}</span>
               </div>
             </div>
           </div>
-          <p class="goods-desc">{{ item.description }}</p>
+          <p class="goods-desc" :title="item.description">{{ item.description }}</p>
           <p class="goods-seller">
             <span v-if="item.sellerType === 'user'" class="private-tag">道友私摊</span>
             摊主 · {{ item.seller }}
@@ -122,10 +132,28 @@
             <div class="sell-tags">
               <span class="type-tag">{{ s.typeLabel }}</span>
               <span class="rarity-tag" :class="'r-' + (s.rarity || 'common')">{{ rarityText(s.rarity) }}</span>
+              <span v-if="s.rewardType === 'material' && s.edible === false" class="forge-only-hint">仅可炼宝</span>
             </div>
           </div>
           <div class="sell-act">
             <span class="sell-price"><i>💎</i>{{ fmtNum(s.estimate) }}</span>
+            <div v-if="s.rewardType === 'material'" class="material-acts">
+              <button
+                v-if="s.edible !== false"
+                type="button"
+                class="use-btn consume"
+                :disabled="usingId === s.id || listingId === s.id || sellingId === s.id"
+                :title="`服用「${s.name}」可直接熔为修为`"
+                @click="useMaterial(s, 'consume')"
+              >{{ usingId === s.id ? '炼化中…' : '服用' }}</button>
+              <button
+                type="button"
+                class="use-btn forge"
+                :disabled="usingId === s.id || listingId === s.id || sellingId === s.id"
+                :title="`以「${s.name}」为器胚，炼成同阶法器`"
+                @click="useMaterial(s, 'forge')"
+              >{{ usingId === s.id ? '开炉中…' : '炼宝' }}</button>
+            </div>
             <div class="stall-form">
               <input
                 v-model.number="priceInputs[s.id]"
@@ -138,13 +166,16 @@
               <button
                 type="button"
                 class="list-btn"
-                :disabled="listingId === s.id"
+                :disabled="listingId === s.id || usingId === s.id"
                 @click="listStall(s)"
               >{{ listingId === s.id ? '摆摊中…' : '挂单' }}</button>
             </div>
-            <button type="button" class="sell-btn" :disabled="sellingId === s.id" @click="sell(s)">
-              {{ sellingId === s.id ? '过秤中…' : '卖给牙人' }}
-            </button>
+            <button
+              type="button"
+              class="sell-btn"
+              :disabled="sellingId === s.id || usingId === s.id"
+              @click="sell(s)"
+            >{{ sellingId === s.id ? '过秤中…' : '卖给牙人' }}</button>
           </div>
         </li>
       </ul>
@@ -178,7 +209,10 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import SectNav from './SectNav.vue'
-import { fetchMarketList, fetchMarketOrders, buyMarketItem, sellMarketItem, listMarketItem, cancelMarketItem } from '../api/market'
+import {
+  fetchMarketList, fetchMarketOrders, buyMarketItem, useMarketMaterial,
+  sellMarketItem, listMarketItem, cancelMarketItem
+} from '../api/market'
 import { useToast } from '../composables/useToast'
 
 const props = defineProps({
@@ -201,13 +235,15 @@ const categories = ref([
   { key: 'artifact', label: '法宝', icon: '⚔️', count: 0 },
   { key: 'technique', label: '功法', icon: '📕', count: 0 },
   { key: 'divine_ability', label: '神通', icon: '👁️', count: 0 },
-  { key: 'pill', label: '丹药', icon: '💊', count: 0 }
+  { key: 'pill', label: '丹药', icon: '💊', count: 0 },
+  { key: 'material', label: '妖兽材料', icon: '🐾', count: 0 }
 ])
 const activeCategory = ref('all')
 const buyingId = ref(0)
 const sellingId = ref(0)
 const listingId = ref(0)
 const cancelingId = ref(0)
+const usingId = ref(0)
 
 const RARITY_TEXT = {
   common: '凡品',
@@ -221,7 +257,8 @@ const TYPE_TEXT = {
   technique: '功法',
   divine_ability: '神通',
   pill: '丹药',
-  fragment: '残篇'
+  fragment: '残篇',
+  material: '妖兽材料'
 }
 
 function rarityText(r) {
@@ -281,6 +318,20 @@ async function buy(item) {
     showToast(e.message || '交易失败')
   } finally {
     buyingId.value = 0
+  }
+}
+
+async function useMaterial(card, action) {
+  if (usingId.value) return
+  usingId.value = card.id
+  try {
+    const res = await useMarketMaterial(props.username, card.id, action)
+    showToast(res?.message || (action === 'forge' ? '法宝已炼成' : '药力已化开'))
+    await load()
+  } catch (e) {
+    showToast(e.message || '材料折腾坏了')
+  } finally {
+    usingId.value = 0
   }
 }
 
@@ -501,6 +552,16 @@ onMounted(() => load())
 
 .tab-icon { font-size: 15px; }
 
+.market-tip {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(212, 175, 55, .78);
+  letter-spacing: .5px;
+}
+
+.market-tip b { color: #ffd27a; font-weight: 600; }
+
 .tab-count {
   padding: 0 6px;
   border-radius: 99px;
@@ -614,16 +675,32 @@ onMounted(() => load())
 .rarity-tag.r-epic { color: #cf9cff; border-color: rgba(207, 156, 255, .4); }
 .rarity-tag.r-legendary { color: #ffd27a; border-color: rgba(255, 210, 122, .5); }
 
+.use-tag {
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: #ffcf9a;
+  background: rgba(200, 16, 46, .16);
+  border: 1px solid rgba(230, 140, 90, .42);
+}
+
+.use-tag.forge-only,
+.forge-only-hint {
+  color: #b9a8e8;
+  background: rgba(91, 50, 160, .2);
+  border: 1px solid rgba(170, 130, 245, .45);
+}
+
+.forge-only-hint { border-radius: 5px; font-size: 11px; }
+
 .goods-desc {
   margin: 0;
   font-size: 12px;
   line-height: 1.7;
-  color: rgba(233, 221, 205, .62);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 40px;
+  color: rgba(233, 221, 205, .72);
+  min-height: 56px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .goods-seller {
@@ -843,6 +920,36 @@ onMounted(() => load())
   background: linear-gradient(135deg, #3c2a10, #6b4c12 75%);
   border-color: rgba(212, 175, 55, .45);
   color: #ffe9a8;
+}
+
+.material-acts {
+  display: flex;
+  gap: 5px;
+}
+
+.use-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: filter .18s;
+}
+
+.use-btn:hover:not(:disabled) { filter: brightness(1.18); }
+.use-btn:disabled { opacity: .5; cursor: wait; }
+
+.use-btn.consume {
+  color: #ffd6c2;
+  background: linear-gradient(135deg, #5a1a10, #963219 80%);
+  border: 1px solid rgba(230, 130, 90, .5);
+}
+
+.use-btn.forge {
+  color: #d9c8ff;
+  background: linear-gradient(135deg, #2c1a52, #5b32a0 80%);
+  border: 1px solid rgba(180, 140, 255, .5);
 }
 
 .stall-form {

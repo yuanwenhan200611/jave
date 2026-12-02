@@ -594,7 +594,7 @@ CREATE TABLE IF NOT EXISTS `secret_reward` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
   `username`     VARCHAR(50)  NOT NULL                COMMENT '得主（关联 user.username）',
   `item_id`      BIGINT       NOT NULL                COMMENT '触发秘境条目 id（关联 content_item.id）',
-  `reward_type`  VARCHAR(30)  NOT NULL                COMMENT '类型：stones/contribution/cultivation/technique/fragment/artifact/divine_ability/dao_clarity',
+  `reward_type`  VARCHAR(30)  NOT NULL                COMMENT '类型：stones/contribution/cultivation/technique/fragment/artifact/divine_ability/material/dao_clarity',
   `reward_name`  VARCHAR(100) NULL                    COMMENT '奖励名称快照',
   `rarity`       VARCHAR(20)  NOT NULL DEFAULT 'common' COMMENT '稀有度：common/rare/epic/legendary',
   `amount`       BIGINT       NOT NULL DEFAULT 0      COMMENT '数值奖励量（灵石/贡献值/修为），奇遇类为 0',
@@ -694,7 +694,8 @@ SELECT COUNT(*) AS forum_income_ready FROM `forum_income`;
 --     secret_reward.status  归属状态：0 持有 / 1 已售出 / 2 寄售中（后两者都不在储物空间）
 --     经济闭环（灵石账本，经 forum_income source=market 入账，正为卖得、负为买耗）：
 --       买：可用灵石 ≥ 售价 → forum_income 记 -price → 货入储物空间 / 功法收录 / 丹药当场服用
---       卖：储物空间的法宝/残篇/神通按品阶估价回购 → forum_income 记 +price
+--       妖兽材料：入储物空间后可服用增修为（methodKey=market），或作器胚炼成同阶法器
+--       卖：储物空间的法宝/残篇/神通/妖兽材料按品阶估价回购 → forum_income 记 +price
 --       寄售：玩家自定标价（估价 0.5~3 倍）挂私摊，可撤单；其他弟子或「游方散修」买走后，
 --             卖家得灵石、买家得货，双向各记一条流水（散修捡漏时每次逛坊市小概率触发）
 -- ============================================================
@@ -716,8 +717,8 @@ CREATE TABLE IF NOT EXISTS `market_item` (
   `seller`      VARCHAR(50)  NOT NULL                COMMENT '摊主（NPC 名或用户名）',
   `seller_type` VARCHAR(10)  NOT NULL DEFAULT 'npc'  COMMENT '摊主类型：npc / user',
   `title`       VARCHAR(100) NOT NULL                COMMENT '货品名',
-  `description` VARCHAR(300) NULL                    COMMENT '货品介绍（摊主吆喝）',
-  `item_type`   VARCHAR(20)  NOT NULL                COMMENT '类型：artifact 法宝 / technique 功法 / divine_ability 神通 / pill 丹药',
+  `description` VARCHAR(300) NULL                    COMMENT '货品说明（功效 / 用法 / 入手去向）',
+  `item_type`   VARCHAR(20)  NOT NULL                COMMENT '类型：artifact 法宝 / technique 功法 / divine_ability 神通 / pill 丹药 / material 妖兽材料',
   `grade`       VARCHAR(20)  NULL                    COMMENT '品阶：黄阶/玄阶/地阶/天阶',
   `rarity`      VARCHAR(20)  NOT NULL DEFAULT 'common' COMMENT '稀有度：common/uncommon/rare/epic/legendary',
   `icon`        VARCHAR(10)  NULL                    COMMENT '展示图标',
@@ -760,6 +761,10 @@ CREATE TABLE IF NOT EXISTS `market_order` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '坊市·交易手札';
 
 -- 13.4 NPC 首批摊位（仅空表时插入，之后由后端自动补货维持货品量）
+--     每次启动先清掉旧版 NPC 在售货品，下次访问由 MarketService 按新目录（含妖兽材料、完整说明）补货；
+--     玩家私摊（seller_type=user）与已成交记录不动。
+DELETE FROM `market_item` WHERE `seller_type` = 'npc' AND `status` = 0;
+
 INSERT INTO `market_item` (`seller`, `seller_type`, `title`, `description`, `item_type`, `grade`, `rarity`, `icon`, `price`, `status`)
 SELECT t.* FROM (
   SELECT '噬魂老魔' AS seller, 'npc' AS seller_type, '噬魂幡' AS title, '三百冤魂炼就，出鞘时阴风怒号。便宜卖，童叟无欺——冤魂认主那点小事自己克服。' AS description, 'artifact' AS item_type, '黄阶' AS grade, 'common' AS rarity, '🏴' AS icon, 260 AS price, 0 AS status
@@ -774,6 +779,14 @@ SELECT t.* FROM (
   UNION ALL SELECT '鬼手药王', 'npc', '淬体血丹', '一枚入腹，魔气攻心又顺气。服用后修为小涨，疼是一定疼的。', 'pill', '黄阶', 'common', '💊', 150, 0
   UNION ALL SELECT '鬼手药王', 'npc', '九转噬魂丹', '药王得意之作。服后修为大涨，偶尔看见已故之人，别理他们。', 'pill', '玄阶', 'uncommon', '💊', 480, 0
   UNION ALL SELECT '赤炎老祖', 'npc', '残篇·焚天诀', '练到一半发现是残篇的功法。练一半也够吓人了。', 'technique', '玄阶', 'uncommon', '📕', 880, 0
+  UNION ALL SELECT '幽冥牙人', 'npc', '妖兽内丹', '【黄阶妖兽材料】妖兽内丹，取自千年妖兽腹中。服用：药力霸道，熔为修为时丹田发暖；炼宝：以此物为器胚可炼成「噬灵珠」（黄阶法宝），炼成后入储物空间，亦可卖与牙人。', 'material', '黄阶', 'common', '🐾', 160, 0
+  UNION ALL SELECT '鬼手药王', 'npc', '赤鳞兽甲片', '【黄阶妖兽材料】赤鳞兽甲片，取自赤鳞兽蜕下的甲片，坚硬胜铁。服用：能壮筋骨、小增修为；炼宝：以此物为器胚可炼成「赤鳞甲」（黄阶法宝），炼成后入储物空间，亦可卖与牙人。', 'material', '黄阶', 'common', '🐾', 145, 0
+  UNION ALL SELECT '鬼手药王', 'npc', '洗髓丹', '【黄阶】洗经伐髓，服后经脉如新、修为稳步增长。初次服用浑身发痒，属正常。', 'pill', '黄阶', 'common', '💊', 130, 0
+  UNION ALL SELECT '鬼手药王', 'npc', '血莲丹', '【玄阶】血池红莲结丹，服后血气如莲绽开，修为大涨。服药当夜别照镜子。', 'pill', '玄阶', 'uncommon', '💊', 420, 0
+  UNION ALL SELECT '玄阴子', 'npc', '破障丹', '【地阶】专破瓶颈，境界卡住时服一枚最灵。没卡住时吃等于浪费灵石。', 'pill', '地阶', 'rare', '💊', 1450, 0
+  UNION ALL SELECT '幽冥牙人', 'npc', '妖狐心肝', '【玄阶妖兽材料】妖狐心肝，取自百年妖狐胸腔。服用：服后心窍通透、修为微涨，会短暂变得嘴甜；炼宝：以此物为器胚可炼成「狐火铃」（玄阶法宝），炼成后入储物空间，亦可卖与牙人。', 'material', '玄阶', 'uncommon', '🐾', 520, 0
+  UNION ALL SELECT '幽冥牙人', 'npc', '灵猿脑髓', '【玄阶妖兽材料】灵猿脑髓，取自灵猿颅中髓。服用：服后神识敏锐，参悟功法更快，修为小涨；炼宝：以此物为器胚可炼成「灵猿印」（玄阶法宝），炼成后入储物空间，亦可卖与牙人。', 'material', '玄阶', 'uncommon', '🐾', 540, 0
+  UNION ALL SELECT '血衣楼主', 'npc', '玄铁犀甲', '【地阶妖兽材料】玄铁犀甲，只可炼宝，不可服用——硬过精铁，入口先碎牙，丹炉也化不开。取自玄铁犀肩胛上的整块厚甲。炼宝：以此物为器胚可炼成「玄铁犀铠」（地阶法宝），炼成后入储物空间，亦可卖与牙人。', 'material', '地阶', 'rare', '🐾', 1500, 0
 ) t
 WHERE NOT EXISTS (SELECT 1 FROM `market_item`);
 

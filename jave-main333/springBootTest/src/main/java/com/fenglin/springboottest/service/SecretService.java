@@ -228,7 +228,7 @@ public class SecretService {
                     new LambdaQueryWrapper<SecretReward>()
                             .eq(SecretReward::getUsername, name)
                             .eq(SecretReward::getStatus, 0)
-                            .in(SecretReward::getRewardType, "artifact", "fragment", "divine_ability")
+                            .in(SecretReward::getRewardType, "artifact", "fragment", "divine_ability", "material")
                             .orderByDesc(SecretReward::getCreateTime)
                             .orderByDesc(SecretReward::getId)
                             .last("LIMIT 100"));
@@ -243,13 +243,15 @@ public class SecretService {
     private static final Map<String, String> STORAGE_ICONS = Map.of(
             "artifact", "🏺",
             "fragment", "📜",
-            "divine_ability", "✨");
+            "divine_ability", "✨",
+            "material", "🐾");
 
     /** 储物空间类型 → 中文标签 */
     private static final Map<String, String> STORAGE_LABELS = Map.of(
             "artifact", "法宝",
             "fragment", "上古残篇",
-            "divine_ability", "天赋神通");
+            "divine_ability", "天赋神通",
+            "material", "妖兽材料");
 
     /** 储物空间卡片视图：在奖励记录基础上补图标 / 类型标签，供洞府直接渲染 */
     public List<Map<String, Object>> storageCards(String username) {
@@ -264,6 +266,11 @@ public class SecretService {
             m.put("name", r.getRewardName());
             m.put("rarity", r.getRarity() == null ? "common" : r.getRarity());
             m.put("detail", r.getDetail());
+            // 妖兽材料：可服用说明含「服用：」，只可炼宝说明含「只可炼宝」，与坊市口径一致
+            if ("material".equals(r.getRewardType())) {
+                String detail = r.getDetail();
+                m.put("edible", detail == null || detail.contains("服用："));
+            }
             m.put("createTime", r.getCreateTime());
             cards.add(m);
         }

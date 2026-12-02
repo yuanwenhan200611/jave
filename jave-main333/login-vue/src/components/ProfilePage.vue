@@ -226,8 +226,24 @@
                 <p class="treasure-meta">
                   <small class="type-tag">{{ t.typeLabel }}</small>
                   <small class="rarity-tag">{{ rarityText(t.rarity) }}</small>
+                  <small v-if="t.rewardType === 'material' && t.edible === false" class="type-tag forge-note">仅可炼宝</small>
                 </p>
                 <p class="treasure-detail">{{ t.detail }}</p>
+                <div v-if="t.rewardType === 'material'" class="storage-acts">
+                  <button
+                    v-if="t.edible !== false"
+                    type="button"
+                    class="storage-use consume"
+                    :disabled="usingStorageId === t.id"
+                    @click="useStorageMaterial(t, 'consume')"
+                  >服用增修为</button>
+                  <button
+                    type="button"
+                    class="storage-use forge"
+                    :disabled="usingStorageId === t.id"
+                    @click="useStorageMaterial(t, 'forge')"
+                  >炼宝成器</button>
+                </div>
               </div>
               <span class="treasure-time">{{ fmtTime(t.createTime) }}</span>
             </div>
@@ -264,6 +280,7 @@ import { REALMS, fullRealm, realmClass, stageOf } from '../utils/realm'
 import { fetchMyQuests } from '../api/quest'
 import { fetchMySkills } from '../api/skill'
 import { fetchMySecrets, fetchSecretStatus, fetchSecretStorage } from '../api/secret'
+import { useMarketMaterial } from '../api/market'
 
 const props = defineProps({
   username: { type: String, default: '' }
@@ -303,6 +320,7 @@ const mySkills = ref([])
 const mySecrets = ref([])
 const mySecretRewards = ref([])
 const myStorage = ref([])
+const usingStorageId = ref(0)
 
 /** 稀有度文案（与秘境页一致） */
 function rarityText(rarity) {
@@ -369,6 +387,26 @@ async function loadStorage() {
   try {
     myStorage.value = (await fetchSecretStorage(props.username)) || []
   } catch { /* 静默：储物袋未开不影响洞府其它区域 */ }
+}
+
+/** 洞府里直接消化妖兽材料：服用增修为 / 炼宝成法器 */
+async function useStorageMaterial(item, action) {
+  if (usingStorageId.value) return
+  usingStorageId.value = item.id
+  try {
+    const res = await useMarketMaterial(props.username, item.id, action)
+    showToast(res?.message || (action === 'forge' ? '法宝已炼成' : '药力已化开'))
+    await loadStorage()
+    const data = await fetchProfile(props.username).catch(() => null)
+    if (data) {
+      profile.value = data.profile || profile.value
+      stats.value = data.stats || stats.value
+    }
+  } catch (e) {
+    showToast(e.message || '材料折腾坏了')
+  } finally {
+    usingStorageId.value = 0
+  }
 }
 
 /** 切到「我的任务牌」时刷新，拿到任务阁里的最新进度 */
@@ -997,6 +1035,41 @@ function fmtTime(s) {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.forge-note {
+  color: #c3b0f5;
+  border-color: rgba(170, 130, 245, .45);
+  background: rgba(91, 50, 160, .18);
+}
+
+.storage-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.storage-use {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.storage-use:disabled { opacity: .5; cursor: wait; }
+
+.storage-use.consume {
+  color: #ffd6c2;
+  background: rgba(150, 50, 25, .35);
+  border: 1px solid rgba(230, 130, 90, .5);
+}
+
+.storage-use.forge {
+  color: #d9c8ff;
+  background: rgba(91, 50, 160, .32);
+  border: 1px solid rgba(180, 140, 255, .5);
 }
 
 .treasure-time {

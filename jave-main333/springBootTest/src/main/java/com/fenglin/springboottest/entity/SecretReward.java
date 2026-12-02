@@ -31,7 +31,7 @@ public class SecretReward {
 
     /** 奖励类型：stones 灵石 / contribution 贡献值 / cultivation 修为 /
      *  technique 功法 / fragment 上古残篇 / artifact 法宝 /
-     *  divine_ability 天赋神通 / dao_clarity 道心通明 */
+     *  divine_ability 天赋神通 / material 妖兽材料 / dao_clarity 道心通明 */
     private String rewardType;
 
     /** 奖励名称（法宝名 / 功法名 / 神通名等快照） */
