@@ -20,6 +20,7 @@ import java.util.Map;
  *   GET  /api/profile/posts?username=xxx    我的帖子（论道联动）
  *   GET  /api/profile/searches?username=xxx 搜索足迹（首页联动）
  *   GET  /api/profile/quests?username=xxx   我的任务牌（任务阁联动）
+ *   POST /api/profile/game                  洞府小游戏「聚灵阵」结算 { username, score }
  */
 @RestController
 @RequestMapping("/api/profile")
@@ -75,6 +76,28 @@ public class ProfileController {
             return Result.ok(profileService.mySearches(username));
         } catch (IllegalArgumentException e) {
             return Result.error(e.getMessage());
+        }
+    }
+
+    /** 洞府小游戏「聚灵阵」：结算得分换修为 */
+    @PostMapping("/game")
+    public Result<Map<String, Object>> playGame(@RequestBody Map<String, Object> body) {
+        if (body == null) {
+            return Result.error("请求体不能为空");
+        }
+        try {
+            String username = body.get("username") == null ? null : String.valueOf(body.get("username"));
+            long score;
+            try {
+                score = Long.parseLong(String.valueOf(body.get("score")));
+            } catch (Exception e) {
+                return Result.error("得分不合法");
+            }
+            return Result.ok(profileService.gameSettle(username, score));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        } catch (Exception e) {
+            return Result.error("聚灵阵未能开启，请稍后再试");
         }
     }
 

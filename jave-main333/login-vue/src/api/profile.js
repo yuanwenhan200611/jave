@@ -48,3 +48,12 @@ export function fetchMyPosts(username) {
 export function fetchMySearches(username) {
   return request(`/api/profile/searches?username=${encodeURIComponent(username)}`)
 }
+
+/**
+ * 洞府小游戏「聚灵阵」结算：把本局得分换成修为
+ * @returns {Promise<{score:number, gain:number, cultivation:number, realm:string,
+ *                    breakthrough:boolean, game:object}>}
+ */
+export function playGame(username, score) {
+  return request('/api/profile/game', { method: 'POST', body: { username, score } })
+}

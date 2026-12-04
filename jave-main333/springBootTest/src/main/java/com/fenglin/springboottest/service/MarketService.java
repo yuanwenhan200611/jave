@@ -46,11 +46,11 @@ import java.util.concurrent.ThreadLocalRandom;
 @RequiredArgsConstructor
 public class MarketService {
 
-    /** 在售货品低于此数即自动补货（扩目录后货架更丰富，展示 20 件） */
-    private static final int MIN_STOCK = 20;
+    /** 在售货品低于此数即自动补货（货架常驻 36 件，琳琅满目） */
+    private static final int MIN_STOCK = 36;
 
     /** 一次最多返回的货品数 */
-    private static final int MAX_LIST = 60;
+    private static final int MAX_LIST = 80;
 
     /** 可寄售 / 可回购的类型（妖兽材料同样可卖给牙人或摆私摊） */
     private static final List<String> TRADEABLE_TYPES =
@@ -275,33 +275,38 @@ public class MarketService {
     /**
      * 坊市总览：灵石余额 + 在售货品（NPC 摊 + 道友私摊）+ 我的摊位 + 可寄售藏品 + 分类统计。
      *
-     * @param category 货品类型过滤（artifact/technique/divine_ability/pill/material），null 或 all 为全部
+     * @param category 货品类型过滤（artifact/fragment/technique/divine_ability/pill/material），null 或 all 为全部
+     * @param sortBy   排序：default / price_asc / price_desc / rarity_desc / newest
+     * @param keyword  关键词（匹配货品名称与说明），null 或空为不过滤
      */
     @Transactional
-    public Map<String, Object> list(String username, String category) {
+    public Map<String, Object> list(String username, String category, String sortBy, String keyword) {
         String name = requireUsername(username);
         restock();
         drifterVisit(); // 游方散修偶来捡漏，替玩家私摊制造成交
 
         LambdaQueryWrapper<MarketItem> qw = new LambdaQueryWrapper<MarketItem>()
-                .eq(MarketItem::getStatus, 0)
-                .orderByAsc(MarketItem::getPrice)
-                .orderByDesc(MarketItem::getId)
-                .last("LIMIT " + MAX_LIST);
-        if (category != null && !category.isBlank() && !"all".equalsIgnoreCase(category)) {
-            if ("artifact".equalsIgnoreCase(category.trim())) {
-                qw.in(MarketItem::getItemType, "artifact", "fragment"); // 残篇也归法宝摊
-            } else {
-                qw.eq(MarketItem::getItemType, category.trim());
-            }
+                .eq(MarketItem::getStatus, 0);
+        if (category != null && !category.isBlank() && !"all".equalsIgnoreCase(category.trim())) {
+            qw.eq(MarketItem::getItemType, category.trim()); // 残篇 fragment 已独立成摊，不再并入法宝
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword.trim();
+            qw.and(w -> w.like(MarketItem::getTitle, kw)
+                    .or().like(MarketItem::getDescription, kw));
         }
         List<MarketItem> items = marketItemMapper.selectList(qw);
+        if (items == null) {
+            items = new ArrayList<>();
+        }
+        sortItems(items, sortBy); // 内存排序，稀有度按传说→天→地→玄→黄自定义顺序
+        if (items.size() > MAX_LIST) {
+            items = new ArrayList<>(items.subList(0, MAX_LIST));
+        }
 
         List<Map<String, Object>> cards = new ArrayList<>();
-        if (items != null) {
-            for (MarketItem it : items) {
-                cards.add(itemCard(it, name));
-            }
+        for (MarketItem it : items) {
+            cards.add(itemCard(it, name));
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -311,6 +316,42 @@ public class MarketService {
         data.put("categories", categoriesWithCount());
         data.put("sellable", sellableCards(name));
         return data;
+    }
+
+    /** 货架排序：价格升/降、稀有度降、最新上架，默认价格升序+新货在前 */
+    private void sortItems(List<MarketItem> items, String sortBy) {
+        String sort = sortBy == null ? "default" : sortBy.trim();
+        items.sort((a, b) -> {
+            long pa = a.getPrice() == null ? 0L : a.getPrice();
+            long pb = b.getPrice() == null ? 0L : b.getPrice();
+            long ia = a.getId() == null ? 0L : a.getId();
+            long ib = b.getId() == null ? 0L : b.getId();
+            return switch (sort) {
+                case "price_desc" -> cmpLong(pb, pa, ia, ib);
+                case "rarity_desc" -> {
+                    int c = Integer.compare(rarityRank(b.getRarity()), rarityRank(a.getRarity()));
+                    yield c != 0 ? c : cmpLong(pb, pa, ia, ib);
+                }
+                case "newest" -> Long.compare(ib, ia);
+                default -> cmpLong(pa, pb, ib, ia); // 价格升序，同价新货在前
+            };
+        });
+    }
+
+    private int cmpLong(long a, long b, long tieA, long tieB) {
+        int c = Long.compare(a, b);
+        return c != 0 ? c : Long.compare(tieA, tieB);
+    }
+
+    /** 稀有度权重：传说 > 极品(天) > 珍品(地) > 精品(玄) > 凡品(黄) */
+    private int rarityRank(String rarity) {
+        return switch (String.valueOf(rarity == null ? "" : rarity)) {
+            case "legendary" -> 5;
+            case "epic" -> 4;
+            case "rare" -> 3;
+            case "uncommon" -> 2;
+            default -> 1;
+        };
     }
 
     /** 货品卡片视图：补「是否自家摊位」标记，供前端禁买 / 撤单 */
@@ -363,15 +404,12 @@ public class MarketService {
         if (all != null) {
             for (MarketItem it : all) {
                 String key = it.getItemType() == null ? "artifact" : it.getItemType();
-                if ("fragment".equals(key)) {
-                    key = "artifact"; // 残篇并入法宝摊统计
-                }
-                counts.merge(key, 1L, Long::sum);
+                counts.merge(key, 1L, Long::sum); // 残篇 fragment 独立计数，不再并入法宝
             }
         }
         List<Map<String, Object>> out = new ArrayList<>();
         out.add(categoryCard("all", "全部货架", "🏮", counts.values().stream().mapToLong(Long::longValue).sum()));
-        for (String key : List.of("artifact", "technique", "divine_ability", "pill", "material")) {
+        for (String key : List.of("artifact", "fragment", "technique", "divine_ability", "pill", "material")) {
             out.add(categoryCard(key, typeLabel(key), typeIcon(key), counts.getOrDefault(key, 0L)));
         }
         return out;
@@ -671,6 +709,7 @@ public class MarketService {
     private long materialGain(String grade) {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         return switch (grade) {
+            case "传说" -> rnd.nextLong(3000, 6001);
             case "天阶" -> rnd.nextLong(1200, 3001);
             case "地阶" -> rnd.nextLong(500, 1401);
             case "玄阶" -> rnd.nextLong(200, 601);
@@ -1019,8 +1058,10 @@ public class MarketService {
             grade = "玄阶"; rarity = "uncommon"; base = rnd.nextLong(380, 901);
         } else if (roll < 95) {
             grade = "地阶"; rarity = "rare";     base = rnd.nextLong(1200, 2801);
-        } else {
+        } else if (roll < 99) {
             grade = "天阶"; rarity = "epic";     base = rnd.nextLong(2600, 6501);
+        } else {
+            grade = "传说"; rarity = "legendary"; base = rnd.nextLong(7000, 15001); // 传说：货架稀客，金光闪闪
         }
         double factor = switch (type) {
             case "technique" -> 1.1;

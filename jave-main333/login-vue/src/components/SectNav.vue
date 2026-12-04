@@ -24,7 +24,10 @@
 
     <div class="nav-user">
       <button class="admin-entry" type="button" title="进入寂幽门后台管理系统" @click="openAdmin">后台管理</button>
-      <span class="avatar" title="进入洞府" @click="go('profile')">{{ avatarChar }}</span>
+      <span class="avatar" title="进入洞府" @click="go('profile')">
+        <img v-if="isImageUrl(avatarIcon)" :src="avatarIcon" :alt="username" class="nav-avatar-img" />
+        <template v-else>{{ avatarIcon || avatarChar }}</template>
+      </span>
       <span class="uname">{{ username }}</span>
       <button class="logout" type="button" @click="emit('logout')">退 出</button>
     </div>
@@ -32,7 +35,8 @@
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
+import { fetchProfile } from '../api/profile'
 
 const props = defineProps({
   active: { type: String, default: 'home' },
@@ -56,6 +60,35 @@ const navItems = [
 ]
 
 const avatarChar = computed(() => (props.username ? props.username.slice(0, 1).toUpperCase() : '道'))
+const avatarIcon = ref('')
+
+function isImageUrl(value) {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())
+}
+
+async function loadAvatar() {
+  if (!props.username || props.username === '道友') return
+  try {
+    const data = await fetchProfile(props.username)
+    avatarIcon.value = (data && data.profile && data.profile.icon) || ''
+  } catch {
+    avatarIcon.value = ''
+  }
+}
+
+/** 洞府修改档案后即时同步头像 */
+function onProfileUpdated(e) {
+  const d = e.detail
+  if (!d || d.username !== props.username) return
+  avatarIcon.value = d.icon || ''
+}
+
+onMounted(() => {
+  loadAvatar()
+  window.addEventListener('profile-updated', onProfileUpdated)
+})
+onUnmounted(() => window.removeEventListener('profile-updated', onProfileUpdated))
+watch(() => props.username, loadAvatar)
 
 function go(key) {
   emit('nav', key)
@@ -173,6 +206,13 @@ function go(key) {
 }
 
 .avatar:hover { box-shadow: 0 0 14px rgba(212, 175, 55, .55); }
+.nav-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
 
 .uname {
   font-size: 13px;

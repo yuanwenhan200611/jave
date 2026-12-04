@@ -625,6 +625,17 @@ SET @ddl := IF(@col_exists = 0,
   'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- 11.1b user_profile.icon 扩容支持图片 URL（幂等，原 varchar(8) 只够存 emoji）
+SET @icon_len := (
+  SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_profile'
+    AND COLUMN_NAME = 'icon'
+);
+SET @ddl := IF(@icon_len IS NOT NULL AND @icon_len < 512,
+  'ALTER TABLE `user_profile` MODIFY COLUMN `icon` VARCHAR(512) NULL DEFAULT NULL COMMENT ''头像：emoji 或图片 URL（后端默认 🧙）''',
+  'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 11.2 修炼记录表
 CREATE TABLE IF NOT EXISTS `cultivation_log` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',

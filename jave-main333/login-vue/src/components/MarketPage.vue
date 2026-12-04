@@ -40,6 +40,34 @@
         </button>
       </div>
 
+      <!-- 搜索 + 排序工具条 -->
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            v-model="keywordInput"
+            type="search"
+            class="search-input"
+            placeholder="搜货品名 / 功效，如「血丹」「残卷」「炼宝」…"
+            aria-label="搜索货架"
+            @input="onKeywordInput"
+            @keyup.enter="applyKeyword"
+          >
+          <button v-if="keyword" type="button" class="search-clear" title="清空搜索" @click="clearKeyword">✕</button>
+        </div>
+        <div class="sort-box" role="group" aria-label="货架排序">
+          <button
+            v-for="s in sortOptions"
+            :key="s.key"
+            type="button"
+            class="sort-btn"
+            :class="{ active: s.key === sortBy }"
+            :title="s.title"
+            @click="switchSort(s.key)"
+          >{{ s.icon }} {{ s.label }}</button>
+        </div>
+      </div>
+
       <p class="market-tip">
         丹药买下即服、修为立涨；功法免贡收录功法阁；妖兽材料入储物空间后，标「<b>可服用</b>」的
         既能<b>服用</b>增修为也能<b>炼宝</b>，标「<b>仅可炼宝</b>」的性烈伤身、只可入炉化为同阶法器。
@@ -47,17 +75,20 @@
 
       <p v-if="error" class="empty">{{ error }}</p>
       <p v-else-if="loading" class="empty">掌灯看货中……</p>
+      <p v-else-if="!items.length && keyword" class="empty">没搜到「{{ keyword }}」相关的货 —— <button type="button" class="inline-link" @click="clearKeyword">清空搜索</button> 再逛逛</p>
       <p v-else-if="!items.length" class="empty">此摊货已售罄，稍后再来（摊主正在补货）</p>
 
       <!-- 货架 -->
       <ul v-else class="goods-grid">
         <li v-for="item in items" :key="item.id" class="goods-card" :class="'g-' + (item.rarity || 'common')">
+          <span class="rarity-edge" :class="'e-' + (item.rarity || 'common')" aria-hidden="true"></span>
+          <span v-if="item.rarity === 'legendary'" class="legend-mark" aria-hidden="true">✦ 稀世</span>
           <div class="goods-head">
             <span class="goods-icon">{{ item.icon || '📦' }}</span>
             <div class="goods-title-box">
-              <h3 class="goods-title">{{ item.title }}</h3>
+              <h3 class="goods-title" :title="item.title">{{ item.title }}</h3>
               <div class="goods-tags">
-                <span v-if="item.grade" class="grade-badge">{{ item.grade }}</span>
+                <span v-if="item.grade" class="grade-badge" :class="'gd-' + (item.rarity || 'common')">{{ item.grade }}</span>
                 <span class="type-tag">{{ typeLabel(item.itemType) }}</span>
                 <span class="rarity-tag" :class="'r-' + (item.rarity || 'common')">{{ rarityText(item.rarity) }}</span>
                 <span
@@ -74,7 +105,7 @@
             摊主 · {{ item.seller }}
           </p>
           <div class="goods-foot">
-            <span class="goods-price"><i>💎</i>{{ fmtNum(item.price) }}</span>
+            <span class="goods-price" :class="'p-' + (item.rarity || 'common')"><i>💎</i>{{ fmtNum(item.price) }}</span>
             <button
               v-if="item.mine"
               type="button"
@@ -93,6 +124,9 @@
           </div>
         </li>
       </ul>
+      <p v-if="!loading && !error && items.length" class="goods-count">
+        本摊共请出 <b>{{ items.length }}</b> 件货 · 手慢的道友只能等摊主补货了
+      </p>
     </section>
 
     <!-- 我的摊位（玩家自行挂单） -->
@@ -233,12 +267,24 @@ const priceInputs = ref({})
 const categories = ref([
   { key: 'all', label: '全部货架', icon: '🏮', count: 0 },
   { key: 'artifact', label: '法宝', icon: '⚔️', count: 0 },
+  { key: 'fragment', label: '残篇', icon: '📜', count: 0 },
   { key: 'technique', label: '功法', icon: '📕', count: 0 },
   { key: 'divine_ability', label: '神通', icon: '👁️', count: 0 },
   { key: 'pill', label: '丹药', icon: '💊', count: 0 },
   { key: 'material', label: '妖兽材料', icon: '🐾', count: 0 }
 ])
 const activeCategory = ref('all')
+const sortBy = ref('default')
+const keyword = ref('')
+const keywordInput = ref('')
+let searchTimer = null
+const sortOptions = [
+  { key: 'default', label: '默认', icon: '🏮', title: '价格从低到高，同价新货在前' },
+  { key: 'price_asc', label: '价低', icon: '💰', title: '价格从低到高' },
+  { key: 'price_desc', label: '价高', icon: '💎', title: '价格从高到低' },
+  { key: 'rarity_desc', label: '稀有', icon: '✨', title: '按稀有度：传说 → 天 → 地 → 玄 → 黄' },
+  { key: 'newest', label: '最新', icon: '🕐', title: '最新上架的货品在前' }
+]
 const buyingId = ref(0)
 const sellingId = ref(0)
 const listingId = ref(0)
@@ -279,7 +325,7 @@ async function load(category = activeCategory.value) {
   error.value = ''
   try {
     const [market, log] = await Promise.all([
-      fetchMarketList(props.username, category),
+      fetchMarketList(props.username, category, sortBy.value, keyword.value),
       fetchMarketOrders(props.username, 20).catch(() => [])
     ])
     stonesAvailable.value = market?.stonesAvailable ?? 0
@@ -305,6 +351,34 @@ function switchCategory(key) {
   if (key === activeCategory.value) return
   activeCategory.value = key
   load(key)
+}
+
+function switchSort(key) {
+  if (key === sortBy.value) return
+  sortBy.value = key
+  load()
+}
+
+/** 搜索防抖：停手 350ms 后再查，避免每敲一个字就发请求 */
+function onKeywordInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    keyword.value = keywordInput.value.trim()
+    load()
+  }, 350)
+}
+
+function applyKeyword() {
+  if (searchTimer) clearTimeout(searchTimer)
+  keyword.value = keywordInput.value.trim()
+  load()
+}
+
+function clearKeyword() {
+  if (searchTimer) clearTimeout(searchTimer)
+  keywordInput.value = ''
+  keyword.value = ''
+  load()
 }
 
 async function buy(item) {
@@ -552,6 +626,94 @@ onMounted(() => load())
 
 .tab-icon { font-size: 15px; }
 
+/* ===== 搜索 + 排序工具条 ===== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 14px;
+  opacity: .7;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 9px 34px 9px 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(196, 154, 92, .32);
+  background: rgba(8, 5, 12, .82);
+  color: #f3e8d6;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: .5px;
+  outline: none;
+  transition: border-color .18s, box-shadow .18s;
+}
+
+.search-input::placeholder { color: rgba(233, 221, 205, .38); }
+.search-input:focus {
+  border-color: rgba(212, 175, 55, .7);
+  box-shadow: 0 0 12px rgba(212, 175, 55, .2);
+}
+.search-input::-webkit-search-cancel-button { display: none; }
+
+.search-clear {
+  position: absolute;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(196, 154, 92, .35);
+  background: rgba(140, 15, 29, .5);
+  color: #ffe9a8;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.search-clear:hover { background: rgba(200, 16, 46, .75); }
+
+.sort-box {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sort-btn {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(196, 154, 92, .28);
+  background: rgba(12, 8, 18, .7);
+  color: rgba(233, 221, 205, .7);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all .18s;
+}
+.sort-btn:hover { color: var(--gold-soft); border-color: rgba(212, 175, 55, .5); }
+.sort-btn.active {
+  color: #f7e9c4;
+  background: linear-gradient(135deg, rgba(140, 15, 29, .8), rgba(200, 16, 46, .55));
+  border-color: rgba(230, 180, 100, .6);
+  box-shadow: 0 3px 12px rgba(200, 16, 46, .3);
+}
+
 .market-tip {
   margin: 10px 0 0;
   font-size: 12px;
@@ -574,9 +736,10 @@ onMounted(() => load())
 .goods-grid {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 14px;
   padding: 16px 0 6px;
+  align-items: stretch;
 }
 
 .goods-card {
@@ -584,13 +747,15 @@ onMounted(() => load())
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px 12px;
+  min-height: 232px;
+  padding: 16px 16px 12px;
   border-radius: 14px;
   border: 1px solid rgba(196, 154, 92, .26);
   background:
     radial-gradient(120% 90% at 90% -10%, rgba(200, 16, 46, .16), transparent 60%),
     rgba(16, 10, 22, .86);
   box-shadow: inset 0 0 20px rgba(0, 0, 0, .4);
+  overflow: hidden;
   transition: transform .18s, border-color .18s, box-shadow .18s;
 }
 
@@ -600,11 +765,52 @@ onMounted(() => load())
   box-shadow: 0 10px 26px rgba(0, 0, 0, .5), 0 0 22px rgba(200, 16, 46, .22);
 }
 
-/* 稀有度描边（魔宗四阶） */
+/* 稀有度顶部色条：一眼分清货色 */
+.rarity-edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 14px 14px 0 0;
+}
+.rarity-edge.e-common { background: linear-gradient(90deg, transparent, rgba(185, 179, 201, .5), transparent); }
+.rarity-edge.e-uncommon { background: linear-gradient(90deg, transparent, rgba(143, 224, 189, .7), transparent); }
+.rarity-edge.e-rare { background: linear-gradient(90deg, transparent, rgba(141, 182, 255, .8), transparent); }
+.rarity-edge.e-epic { background: linear-gradient(90deg, transparent, rgba(207, 156, 255, .9), transparent); }
+.rarity-edge.e-legendary { background: linear-gradient(90deg, transparent, #ffd27a, #fff3cf, #ffd27a, transparent); box-shadow: 0 0 12px rgba(255, 210, 122, .7); }
+
+/* 传说角标 */
+.legend-mark {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #3a2600;
+  background: linear-gradient(135deg, #ffe9a8, #ffc84a);
+  box-shadow: 0 0 12px rgba(255, 200, 90, .55);
+  animation: legend-glow 2.4s ease-in-out infinite;
+}
+@keyframes legend-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 200, 90, .45); }
+  50% { box-shadow: 0 0 18px rgba(255, 200, 90, .85); }
+}
+
+/* 稀有度描边（魔宗四阶 + 传说） */
 .goods-card.g-uncommon { border-color: rgba(120, 200, 160, .42); }
 .goods-card.g-rare { border-color: rgba(110, 160, 240, .45); }
 .goods-card.g-epic { border-color: rgba(190, 130, 250, .5); }
-.goods-card.g-legendary { border-color: rgba(255, 200, 90, .62); box-shadow: 0 0 20px rgba(255, 190, 80, .18), inset 0 0 20px rgba(0, 0, 0, .4); }
+.goods-card.g-legendary {
+  border-color: rgba(255, 200, 90, .72);
+  background:
+    radial-gradient(120% 90% at 90% -10%, rgba(255, 190, 80, .22), transparent 62%),
+    rgba(24, 16, 12, .9);
+  box-shadow: 0 0 22px rgba(255, 190, 80, .2), inset 0 0 22px rgba(0, 0, 0, .4);
+}
 
 .goods-head {
   display: flex;
@@ -648,9 +854,19 @@ onMounted(() => load())
   padding: 1px 7px;
   border-radius: 5px;
   font-size: 11px;
+  font-weight: 600;
   color: #ffe9a8;
   background: rgba(212, 175, 55, .16);
   border: 1px solid rgba(212, 175, 55, .4);
+}
+.grade-badge.gd-uncommon { color: #8fe0bd; background: rgba(143, 224, 189, .12); border-color: rgba(143, 224, 189, .38); }
+.grade-badge.gd-rare { color: #8db6ff; background: rgba(141, 182, 255, .12); border-color: rgba(141, 182, 255, .4); }
+.grade-badge.gd-epic { color: #cf9cff; background: rgba(207, 156, 255, .12); border-color: rgba(207, 156, 255, .42); }
+.grade-badge.gd-legendary {
+  color: #3a2600;
+  font-weight: 700;
+  background: linear-gradient(135deg, #ffe9a8, #ffc84a);
+  border-color: #ffe9a8;
 }
 
 .type-tag {
@@ -809,6 +1025,31 @@ onMounted(() => load())
 }
 
 .goods-price i { font-style: normal; font-size: 13px; }
+.goods-price.p-uncommon { color: #a7e9c9; text-shadow: 0 0 12px rgba(143, 224, 189, .4); }
+.goods-price.p-rare { color: #a9c6ff; text-shadow: 0 0 12px rgba(141, 182, 255, .4); }
+.goods-price.p-epic { color: #dcaeff; text-shadow: 0 0 12px rgba(207, 156, 255, .45); }
+.goods-price.p-legendary { color: #ffd27a; text-shadow: 0 0 16px rgba(255, 200, 90, .65); }
+
+.goods-count {
+  margin: 4px 0 8px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(233, 221, 205, .42);
+}
+.goods-count b { color: rgba(255, 233, 168, .8); }
+
+.inline-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--gold-soft);
+  font-family: inherit;
+  font-size: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.inline-link:hover { color: #ffe9a8; }
 
 .buy-btn,
 .sell-btn {
@@ -1075,8 +1316,14 @@ onMounted(() => load())
   .hero h1 { font-size: 22px; letter-spacing: 4px; }
   .hero-seal { width: 44px; height: 44px; font-size: 26px; }
   .tabs-wrap, .sell-wrap, .log-wrap { padding-left: 14px; padding-right: 14px; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .sort-box { justify-content: flex-start; }
   .goods-grid { grid-template-columns: 1fr; }
   .sell-list { grid-template-columns: 1fr; }
   .log-who { display: none; }
+}
+
+@media (min-width: 781px) and (max-width: 1100px) {
+  .goods-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 }
 </style>

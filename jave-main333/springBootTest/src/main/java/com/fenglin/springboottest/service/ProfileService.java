@@ -26,6 +26,8 @@ import com.fenglin.springboottest.util.RealmTier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -50,7 +52,8 @@ public class ProfileService {
             "主殿", "血煞堂", "幽冥堂", "千机堂", "执法堂", "炼丹堂");
     private static final int MAX_NICKNAME = 20;
     private static final int MAX_BIO = 100;
-    private static final int MAX_ICON = 8;
+    /** 头像：emoji 或图片 URL（URL 较长，放宽到 512） */
+    private static final int MAX_ICON = 512;
     private static final int MAX_LIST = 20;
 
     private final UserMapper userMapper;
@@ -63,6 +66,16 @@ public class ProfileService {
     private final UserSecretMapper userSecretMapper;
     private final CultivationLogMapper cultivationLogMapper;
     private final MarketOrderMapper marketOrderMapper;
+    private final CultivationService cultivationService;
+
+    /** 洞府小游戏「聚灵阵」：结算用的 methodKey（独立于魔功殿五法门） */
+    private static final String GAME_METHOD_KEY = "game_gather";
+    /** 每局最少调息秒数（防止无限刷分） */
+    private static final int GAME_COOLDOWN_SECONDS = 15;
+    /** 每局修为上限（防作弊：得分再高也封顶） */
+    private static final long GAME_MAX_GAIN = 220L;
+    /** 每日可玩局数 */
+    private static final int GAME_DAILY_LIMIT = 30;
 
     /**
      * 读取个人档案（不存在则自动创建默认档案）+ 跨模块统计。
@@ -188,7 +201,100 @@ public class ProfileService {
         data.put("profile", profile);
         data.put("user", userBrief);
         data.put("stats", stats);
+        data.put("game", gameState(name)); // 洞府小游戏「聚灵阵」状态：冷却 / 今日剩余 / 历史最佳
         return data;
+    }
+
+    // ==========================================================
+    // 洞府小游戏：聚灵阵（点击抓灵石换修为，复用魔功殿 settle 落库）
+    // ==========================================================
+
+    /** 今日 0 点（用于统计当日游戏局数） */
+    private LocalDateTime todayStart() {
+        return LocalDate.now().atStartOfDay();
+    }
+
+    /** 今日已玩局数 */
+    private long gamePlaysToday(String username) {
+        Long count = cultivationLogMapper.selectCount(
+                new LambdaQueryWrapper<CultivationLog>()
+                        .eq(CultivationLog::getUsername, username)
+                        .eq(CultivationLog::getMethodKey, GAME_METHOD_KEY)
+                        .ge(CultivationLog::getCreateTime, todayStart()));
+        return count == null ? 0L : count;
+    }
+
+    /** 小游戏状态：剩余调息秒数 / 今日剩余局数 / 历史最佳得分 */
+    public Map<String, Object> gameState(String username) {
+        String name = requireUsername(username);
+        long remain = cultivationService.remainSecondsOf(name, GAME_METHOD_KEY, GAME_COOLDOWN_SECONDS);
+        long played = gamePlaysToday(name);
+
+        // 历史最佳：outcome 里存 "score:XX"
+        Long best = 0L;
+        List<CultivationLog> logs = cultivationLogMapper.selectList(
+                new LambdaQueryWrapper<CultivationLog>()
+                        .eq(CultivationLog::getUsername, name)
+                        .eq(CultivationLog::getMethodKey, GAME_METHOD_KEY)
+                        .orderByDesc(CultivationLog::getId)
+                        .last("LIMIT 50"));
+        if (logs != null) {
+            for (CultivationLog log : logs) {
+                String outcome = log.getOutcome();
+                if (outcome != null && outcome.startsWith("score:")) {
+                    try {
+                        long score = Long.parseLong(outcome.substring(6));
+                        if (score > best) best = score;
+                    } catch (NumberFormatException ignored) { /* 脏数据忽略 */ }
+                }
+            }
+        }
+
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("remainSeconds", remain);
+        state.put("playsToday", played);
+        state.put("dailyLimit", GAME_DAILY_LIMIT);
+        state.put("remainingToday", Math.max(0, GAME_DAILY_LIMIT - played));
+        state.put("bestScore", best);
+        state.put("maxGain", GAME_MAX_GAIN);
+        state.put("cooldown", GAME_COOLDOWN_SECONDS);
+        return state;
+    }
+
+    /**
+     * 小游戏结算：按得分换算修为并落库。
+     * <p>防刷：得分有上限、每局有调息、每日有次数上限；零灵石/贡献成本，不碰经济账。</p>
+     *
+     * @param score 本局得分（由前端按命中数计算，后端只认得分并封顶）
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> gameSettle(String username, long score) {
+        String name = requireUsername(username);
+        long remain = cultivationService.remainSecondsOf(name, GAME_METHOD_KEY, GAME_COOLDOWN_SECONDS);
+        if (remain > 0) {
+            throw new IllegalArgumentException("聚灵阵尚未聚拢灵气，还需调息 " + remain + " 秒");
+        }
+        long played = gamePlaysToday(name);
+        if (played >= GAME_DAILY_LIMIT) {
+            throw new IllegalArgumentException("今日聚灵阵已施满 " + GAME_DAILY_LIMIT + " 次，明日再来");
+        }
+        if (score < 0) {
+            throw new IllegalArgumentException("得分不合法");
+        }
+        long safeScore = Math.min(score, 9999L);
+        // 每 10 分换 1 点修为，封顶 GAME_MAX_GAIN
+        long gain = Math.min(GAME_MAX_GAIN, safeScore / 10);
+        if (gain <= 0) {
+            throw new IllegalArgumentException("得分太低，灵气未能凝实（至少 10 分）");
+        }
+        String outcome = "score:" + safeScore;
+        String story = "洞府聚灵阵：一局收灵 " + safeScore + " 分，化作修为 +" + gain;
+        Map<String, Object> result = cultivationService.settle(
+                name, GAME_METHOD_KEY, "聚灵阵·小游戏", outcome, gain, 0L, 0L, story);
+        result.put("score", safeScore);
+        result.put("gain", gain);
+        result.put("game", gameState(name));
+        return result;
     }
 
     /**

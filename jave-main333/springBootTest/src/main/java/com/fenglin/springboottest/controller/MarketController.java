@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * 坊市·交易市场 REST 接口（灵石经济第三极：买卖双向）：
  *
- *   GET  /api/market/list?username=xxx&category=all   坊市货架（含灵石余额 / 可寄售藏品）
+ *   GET  /api/market/list?username=xxx&category=all&sortBy=default&keyword=  坊市货架（含灵石余额 / 可寄售藏品）
  *   GET  /api/market/orders?username=xxx              我的交易手札
  *   POST /api/market/buy                              买货 { username, itemId }
  *   POST /api/market/use-material                     妖兽材料服用/炼宝 { username, rewardId, action }
@@ -29,12 +29,14 @@ public class MarketController {
         this.marketService = marketService;
     }
 
-    /** 坊市总览：灵石余额 + 在售货品 + 可寄售藏品 + 分类统计 */
+    /** 坊市总览：灵石余额 + 在售货品 + 可寄售藏品 + 分类统计（支持排序与关键词搜索） */
     @GetMapping("/list")
     public Result<Map<String, Object>> list(@RequestParam String username,
-                                            @RequestParam(required = false) String category) {
+                                            @RequestParam(required = false) String category,
+                                            @RequestParam(required = false) String sortBy,
+                                            @RequestParam(required = false) String keyword) {
         try {
-            return Result.ok(marketService.list(username, category));
+            return Result.ok(marketService.list(username, category, sortBy, keyword));
         } catch (IllegalArgumentException e) {
             return Result.error(e.getMessage());
         } catch (Exception e) {

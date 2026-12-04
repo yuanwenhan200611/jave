@@ -71,7 +71,10 @@
             <tr v-for="row in rows" :key="row.id">
               <td class="mono">{{ row.username }}</td>
               <td>{{ row.nickname }}</td>
-              <td class="icon-cell">{{ row.icon || '—' }}</td>
+              <td class="icon-cell">
+                <img v-if="isImageUrl(row.icon)" :src="row.icon" alt="头像" class="cell-avatar" />
+                <template v-else>{{ row.icon || '—' }}</template>
+              </td>
               <td>{{ fullRealm(row.realm, stageOf(row.realm, row.cultivation || 0)) }}</td>
               <td class="mono">{{ formatNumber(row.cultivation || 0) }}</td>
               <td>{{ row.hall }}</td>
@@ -110,8 +113,8 @@
         </label>
         <div class="form-row">
           <label>
-            <span>头像</span>
-            <input v-model.trim="form.icon" placeholder="🧙" maxlength="8">
+            <span>头像（emoji 或图片链接）</span>
+            <input v-model.trim="form.icon" placeholder="🧙 或 https://..." maxlength="512">
           </label>
           <label>
             <span>境界</span>
@@ -163,6 +166,11 @@ const emit = defineEmits(['back', 'logout'])
 const { showToast } = useToast()
 
 const HALLS = ['主殿', '血煞堂', '幽冥堂', '千机堂', '执法堂', '炼丹堂']
+
+/** 头像字段为图片链接时按图片渲染 */
+function isImageUrl(value) {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())
+}
 
 const rows = ref([])
 const total = ref(0)
@@ -523,6 +531,14 @@ th {
 td { color: var(--text); }
 td.mono { font-family: Consolas, Monaco, monospace; font-size: 12px; }
 td.icon-cell { font-size: 18px; }
+.cell-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  border: 1px solid var(--gold, #c9a227);
+}
 td.dim { color: var(--text-dim); font-size: 12px; }
 td.empty { text-align: center; color: var(--text-dim); padding: 30px 10px; }
 

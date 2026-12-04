@@ -29,10 +29,18 @@ async function request(url, { method = 'GET', body } = {}) {
 
 /**
  * 坊市货架
+ * @param {string} category 分类 key（all/artifact/fragment/technique/divine_ability/pill/material）
+ * @param {string} sortBy   default / price_asc / price_desc / rarity_desc / newest
+ * @param {string} keyword  关键词（匹配货品名称与说明）
  * @returns {Promise<{stonesAvailable:number, items:Array, categories:Array, sellable:Array}>}
  */
-export function fetchMarketList(username, category = 'all') {
-  const q = new URLSearchParams({ username, category: category || 'all' })
+export function fetchMarketList(username, category = 'all', sortBy = 'default', keyword = '') {
+  const q = new URLSearchParams({
+    username,
+    category: category || 'all',
+    sortBy: sortBy || 'default',
+    keyword: keyword || ''
+  })
   return request(`/api/market/list?${q.toString()}`)
 }
 

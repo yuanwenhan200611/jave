@@ -17,7 +17,13 @@
       <!-- ===== 道友档案卡 ===== -->
       <section class="profile-card">
         <div class="avatar-big" :class="{ editing: editing }" @click="editing = !editing" title="点击修改档案">
-          {{ profile.icon || '🧙' }}
+          <img
+            v-if="isImageUrl(profile.icon)"
+            class="avatar-img"
+            :src="profile.icon"
+            :alt="profile.nickname || username"
+          />
+          <template v-else>{{ profile.icon || '🧙' }}</template>
         </div>
 
         <div class="profile-main">
@@ -42,9 +48,9 @@
             <span>道号</span>
             <input v-model="form.nickname" maxlength="20" placeholder="展示用的道号" />
           </label>
-          <label class="field">
-            <span>头像 emoji</span>
-            <input v-model="form.icon" maxlength="4" placeholder="🧙" />
+          <label class="field field-wide">
+            <span>头像（emoji 或图片链接 http/https）</span>
+            <input v-model.trim="form.icon" maxlength="512" placeholder="🧙 或 https://... 的图片地址" />
           </label>
           <label class="field">
             <span>境界</span>
@@ -71,7 +77,25 @@
         </div>
       </section>
 
+      <!-- ===== 修为进度条 ===== -->
+      <section class="cultivation-bar">
+        <div class="cb-head">
+          <span class="cb-title">✨ 修为进度</span>
+          <span class="cb-realm">{{ myFullRealm }}</span>
+          <span class="cb-num">{{ fmtNum(stats.cultivation || 0) }} / {{ fmtNum(nextThreshold || 0) }}</span>
+        </div>
+        <div class="cb-track"><div class="cb-fill" :style="{ width: progressPercent + '%' }"></div></div>
+        <p class="cb-hint">
+          <template v-if="nextRealm">再积 <b>{{ fmtNum(Math.max(0, (nextThreshold || 0) - (stats.cultivation || 0))) }}</b> 点修为可晋 <b>{{ nextRealm }}</b> —— 去魔功殿苦修，或在洞府布聚灵阵抓灵石</template>
+          <template v-else>已至修行尽头，魔尊之位非你莫属</template>
+        </p>
+      </section>
+
       <!-- ===== 修行统计（核心五项，明细见下方各页签） ===== -->
+      <section class="stats-head">
+        <h2>修行印记</h2>
+        <span>一宗一脉，皆记于此</span>
+      </section>
       <section class="stats-row">
         <div class="stat">
           <b>{{ stats.contributionAvailable ?? 0 }}<i class="stat-sub">累计 {{ stats.contributionTotal || 0 }} · 参悟 {{ stats.skillSpent || 0 }} · 破界 {{ stats.secretSpent || 0 }}</i></b>
@@ -103,6 +127,79 @@
           <span>坊市交易</span>
           <small class="stat-link" @click="go('market')">去坊市 →</small>
         </div>
+      </section>
+
+      <!-- ===== 洞府小游戏：聚灵阵 ===== -->
+      <section class="game-wrap">
+        <div class="section-head">
+          <h2>🔮 聚灵阵</h2>
+          <p class="section-sub">布阵三十息，抓取飘散灵石换修为 —— 避开血咒符，命中越多修为越厚</p>
+        </div>
+
+        <div class="game-meta">
+          <span class="meta-item">历史最佳 <b>{{ gameState.bestScore || 0 }}</b> 分</span>
+          <span class="meta-item">今日已布 <b>{{ gameState.playsToday || 0 }}</b> / {{ gameState.dailyLimit || 30 }} 阵</span>
+          <span class="meta-item">本局封顶 <b>+{{ gameState.maxGain || 220 }}</b> 修为</span>
+        </div>
+
+        <div class="game-board" :class="{ playing: gamePlaying }">
+          <!-- 待机态 -->
+          <template v-if="!gamePlaying && !gameResult">
+            <div class="game-idle">
+              <span class="idle-sigil">聚</span>
+              <h3>灵气将起，道友可准备好了？</h3>
+              <p>三十息内点中<b>灵石</b>得分，点中<b>血咒符</b>倒扣 —— 手快者得修为</p>
+              <button
+                type="button"
+                class="game-start"
+                :disabled="gameRemain > 0 || (gameState.remainingToday ?? 30) <= 0"
+                @click="startGame"
+              >
+                {{ gameRemain > 0 ? `调息中 ${gameRemain}s` : ((gameState.remainingToday ?? 30) <= 0 ? '今日阵满' : '布 阵') }}
+              </button>
+            </div>
+          </template>
+
+          <!-- 进行中 -->
+          <template v-else-if="gamePlaying">
+            <div class="game-hud">
+              <span class="hud-time">⏱ {{ gameTimeLeft }}s</span>
+              <span class="hud-score">得分 <b>{{ gameScore }}</b></span>
+              <span class="hud-combo" v-if="gameCombo >= 3">连击 ×{{ gameCombo }}</span>
+            </div>
+            <div class="game-field" @click="onFieldMiss">
+              <button
+                v-for="orb in orbs"
+                :key="orb.id"
+                type="button"
+                class="orb"
+                :class="orb.kind === 'curse' ? 'orb-curse' : 'orb-spirit'"
+                :style="{ left: orb.x + '%', top: orb.y + '%' }"
+                @click.stop="hitOrb(orb)"
+              >{{ orb.kind === 'curse' ? '☠️' : '💎' }}</button>
+            </div>
+          </template>
+
+          <!-- 结算态 -->
+          <template v-else>
+            <div class="game-result">
+              <span class="result-seal">成</span>
+              <h3>聚灵告成</h3>
+              <p class="result-line">本局得分 <b>{{ gameResult.score }}</b> · 化作修为 <b class="gain">+{{ gameResult.gain }}</b></p>
+              <p v-if="gameResult.breakthrough" class="result-break">🎉 灵气冲关，突破至 <b>{{ gameResult.toRealm }}</b>！</p>
+              <p v-else class="result-sub">当前 {{ gameResult.realm }} · 再接再厉</p>
+              <button
+                type="button"
+                class="game-again"
+                :disabled="gameRemain > 0 || (gameState.remainingToday ?? 30) <= 0"
+                @click="startGame"
+              >{{ gameRemain > 0 ? `调息中 ${gameRemain}s` : '再布一阵' }}</button>
+              <button type="button" class="game-close" @click="gameResult = null">收 阵</button>
+            </div>
+          </template>
+        </div>
+
+        <p class="game-tip">每 10 分凝 1 点修为 · 点灵石 +10 · 误触血咒符 −15 · 每局至少 10 分方凝实 · 布阵后需调息 {{ gameState.cooldown || 15 }} 秒</p>
       </section>
 
       <!-- ===== 联动记录 ===== -->
@@ -272,11 +369,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import SectNav from './SectNav.vue'
 import { useToast } from '../composables/useToast'
-import { fetchMyPosts, fetchMySearches, fetchProfile, saveProfile } from '../api/profile'
-import { REALMS, fullRealm, realmClass, stageOf } from '../utils/realm'
+import { fetchMyPosts, fetchMySearches, fetchProfile, saveProfile, playGame } from '../api/profile'
+import { REALMS, REALM_THRESHOLD, fullRealm, realmClass, stageOf } from '../utils/realm'
 import { fetchMyQuests } from '../api/quest'
 import { fetchMySkills } from '../api/skill'
 import { fetchMySecrets, fetchSecretStatus, fetchSecretStorage } from '../api/secret'
@@ -308,9 +405,34 @@ const myFullRealm = computed(() =>
   fullRealm(profile.value.realm || '炼气', stageOf(profile.value.realm || '炼气', stats.value.cultivation || 0))
 )
 
+/** 修为进度：下一境界门槛与百分比（与 realm.js 同源口径） */
+const nextRealm = computed(() => {
+  const idx = REALMS.indexOf(profile.value.realm || '炼气')
+  return idx >= 0 && idx < REALMS.length - 1 ? REALMS[idx + 1] : ''
+})
+const nextThreshold = computed(() => {
+  const idx = REALMS.indexOf(profile.value.realm || '炼气')
+  return idx >= 0 && idx < REALM_THRESHOLD.length - 1 ? REALM_THRESHOLD[idx + 1] : 0
+})
+const progressPercent = computed(() => {
+  const cur = stats.value.cultivation || 0
+  const th = nextThreshold.value
+  if (!th || th <= 0) return 100
+  return Math.max(0, Math.min(100, Math.round((cur / th) * 100)))
+})
+function fmtNum(n) {
+  const v = Number(n || 0)
+  return v.toLocaleString('zh-CN')
+}
+
 const editing = ref(false)
 const saving = ref(false)
 const form = ref({ nickname: '', icon: '', realm: '炼气', hall: '血煞堂', bio: '' })
+
+/** 头像字段为 http/https 图片链接时按图片渲染，否则按 emoji 渲染 */
+function isImageUrl(value) {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())
+}
 
 const tab = ref('posts')
 const myPosts = ref([])
@@ -322,6 +444,24 @@ const mySecretRewards = ref([])
 const myStorage = ref([])
 const usingStorageId = ref(0)
 
+// ===== 聚灵阵小游戏 =====
+const gameState = ref({
+  bestScore: 0, playsToday: 0, dailyLimit: 30,
+  remainingToday: 30, maxGain: 220, cooldown: 15, remainSeconds: 0
+})
+const gamePlaying = ref(false)
+const gameResult = ref(null)
+const gameRemain = ref(0)          // 调息倒计时（前端本地，结算后由后端状态校正）
+const gameTimeLeft = ref(30)
+const gameScore = ref(0)
+const gameCombo = ref(0)
+const orbs = ref([])
+let gameTimer = null
+let orbTimer = null
+let cooldownTimer = null
+let orbSeq = 0
+let lastHitAt = 0
+
 /** 稀有度文案（与秘境页一致） */
 function rarityText(rarity) {
   return { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' }[rarity] || '普通'
@@ -329,12 +469,23 @@ function rarityText(rarity) {
 
 onMounted(load)
 
+onUnmounted(() => {
+  clearInterval(gameTimer)
+  clearInterval(orbTimer)
+  clearInterval(cooldownTimer)
+})
+
 async function load() {
   try {
     const data = await fetchProfile(props.username)
     profile.value = data.profile || {}
     user.value = data.user || {}
     stats.value = data.stats || stats.value
+    if (data.game) {
+      gameState.value = { ...gameState.value, ...data.game }
+      gameRemain.value = data.game.remainSeconds || 0
+      if (gameRemain.value > 0) startCooldown()
+    }
     resetForm()
     loadTab('posts')
     prefetchLists()
@@ -409,6 +560,113 @@ async function useStorageMaterial(item, action) {
   }
 }
 
+// ===== 聚灵阵小游戏逻辑 =====
+
+/** 刷新游戏状态（冷却 / 今日次数 / 最佳分），不重排洞府其它数据 */
+async function refreshGameState() {
+  try {
+    const data = await fetchProfile(props.username)
+    if (data?.game) gameState.value = { ...gameState.value, ...data.game }
+  } catch { /* 静默：状态刷新失败不影响游戏 */ }
+}
+
+/** 开一局：重置计分板，30 秒倒计时，每 700ms 刷一批灵石/血咒符 */
+function startGame() {
+  if (gamePlaying.value) return
+  if (gameRemain.value > 0 || (gameState.value.remainingToday ?? 30) <= 0) return
+  gamePlaying.value = true
+  gameResult.value = null
+  gameScore.value = 0
+  gameCombo.value = 0
+  gameTimeLeft.value = 30
+  orbs.value = []
+  lastHitAt = 0
+  spawnOrbs()
+
+  gameTimer = setInterval(() => {
+    gameTimeLeft.value -= 1
+    if (gameTimeLeft.value <= 0) {
+      gameTimeLeft.value = 0
+      endGame()
+    }
+  }, 1000)
+  orbTimer = setInterval(spawnOrbs, 700)
+}
+
+/** 生成一批可点目标：2~4 灵石 + 0~2 血咒符，随机分布 */
+function spawnOrbs() {
+  const spiritCount = 2 + Math.floor(Math.random() * 3) // 2~4
+  const curseCount = Math.floor(Math.random() * 3)       // 0~2
+  const batch = []
+  for (let i = 0; i < spiritCount; i++) {
+    batch.push({ id: ++orbSeq, kind: 'spirit', x: 8 + Math.random() * 84, y: 12 + Math.random() * 72 })
+  }
+  for (let i = 0; i < curseCount; i++) {
+    batch.push({ id: ++orbSeq, kind: 'curse', x: 8 + Math.random() * 84, y: 12 + Math.random() * 72 })
+  }
+  orbs.value = batch
+}
+
+/** 点中目标：灵石 +10（连击加成），血咒符 -15 并断连击 */
+function hitOrb(orb) {
+  if (!gamePlaying.value) return
+  const now = Date.now()
+  if (orb.kind === 'curse') {
+    gameScore.value = Math.max(0, gameScore.value - 15)
+    gameCombo.value = 0
+  } else {
+    gameCombo.value = now - lastHitAt < 900 ? gameCombo.value + 1 : 1
+    lastHitAt = now
+    const bonus = gameCombo.value >= 5 ? 5 : (gameCombo.value >= 3 ? 2 : 0)
+    gameScore.value += 10 + bonus
+  }
+  orbs.value = orbs.value.filter(o => o.id !== orb.id)
+}
+
+/** 点空：断连击 */
+function onFieldMiss() {
+  if (gamePlaying.value) gameCombo.value = 0
+}
+
+/** 局终：停止计时，提交得分结算修为 */
+async function endGame() {
+  gamePlaying.value = false
+  clearInterval(gameTimer)
+  clearInterval(orbTimer)
+  orbs.value = []
+  const score = gameScore.value
+  try {
+    const res = await playGame(props.username, score)
+    gameResult.value = res
+    // 更新修为与境界显示
+    stats.value = { ...stats.value, cultivation: res.cultivation }
+    profile.value = { ...profile.value, realm: res.realm }
+    showToast(res.breakthrough ? `突破至 ${res.toRealm}！` : `修为 +${res.gain}`)
+    await refreshGameState()
+    startCooldown()
+  } catch (e) {
+    // 结算失败（如分数太低）：回退到待机态，不吞提示
+    gameResult.value = null
+    showToast(e.message || '聚灵失败')
+    await refreshGameState()
+    if ((gameState.value.remainSeconds || 0) > 0) startCooldown()
+  }
+}
+
+/** 本地调息倒计时（与后端 cooldown 对齐）；先清旧计时器，避免多次调用叠加导致倒计时翻倍 */
+function startCooldown() {
+  clearInterval(cooldownTimer)
+  gameRemain.value = Math.max(gameRemain.value, gameState.value.remainSeconds || gameState.value.cooldown || 15)
+  cooldownTimer = setInterval(() => {
+    gameRemain.value -= 1
+    if (gameRemain.value <= 0) {
+      gameRemain.value = 0
+      clearInterval(cooldownTimer)
+      cooldownTimer = null
+    }
+  }, 1000)
+}
+
 /** 切到「我的任务牌」时刷新，拿到任务阁里的最新进度 */
 async function loadQuests() {
   try {
@@ -449,6 +707,10 @@ async function submit() {
     const saved = await saveProfile({ username: props.username, ...form.value })
     profile.value = saved || profile.value
     editing.value = false
+    // 通知顶部导航即时同步新头像（无需刷新或切页）
+    window.dispatchEvent(new CustomEvent('profile-updated', {
+      detail: { username: props.username, icon: profile.value.icon }
+    }))
     showToast('档案已封存')
   } catch (e) {
     showToast(e.message || '封存失败')
@@ -537,6 +799,95 @@ function fmtTime(s) {
   margin: 6px 0 0;
 }
 
+/* ===== 修为进度条 ===== */
+.cultivation-bar {
+  margin: 0 32px 18px;
+  padding: 16px 20px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(196, 154, 92, .3);
+  background:
+    radial-gradient(90% 140% at 12% -30%, rgba(200, 16, 46, .2), transparent 60%),
+    rgba(10, 7, 15, .78);
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, .4);
+}
+.cb-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.cb-title {
+  font-family: "STKaiti", "KaiTi", serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #f3e8d6;
+}
+.cb-realm {
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  color: #ffd27a;
+  background: rgba(200, 16, 46, .22);
+  border: 1px solid rgba(230, 180, 100, .45);
+}
+.cb-num {
+  margin-left: auto;
+  font-size: 13px;
+  color: rgba(233, 221, 205, .7);
+  font-variant-numeric: tabular-nums;
+}
+.cb-track {
+  height: 12px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, .55);
+  border: 1px solid rgba(196, 154, 92, .25);
+  overflow: hidden;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, .7);
+}
+.cb-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #8c0f1d, #c8102e 55%, #ff6a3d);
+  box-shadow: 0 0 12px rgba(255, 90, 50, .55);
+  transition: width .5s ease;
+}
+.cb-hint {
+  margin: 9px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(233, 221, 205, .55);
+}
+.cb-hint b { color: #ffd27a; font-weight: 600; }
+
+/* ===== 区块标题 ===== */
+.stats-head,
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 32px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(196, 154, 92, .22);
+}
+.stats-head h2,
+.section-head h2 {
+  margin: 0;
+  font-family: "STKaiti", "KaiTi", serif;
+  font-size: 19px;
+  letter-spacing: 4px;
+  color: #f3e8d6;
+}
+.stats-head span,
+.section-sub {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(233, 221, 205, .5);
+  letter-spacing: 1px;
+}
+
 /* ===== 档案卡 ===== */
 .profile-card {
   display: flex;
@@ -568,6 +919,14 @@ function fmtTime(s) {
 
 .avatar-big:hover { box-shadow: 0 0 30px rgba(200, 16, 46, .55); }
 .avatar-big.editing { transform: scale(1.05); box-shadow: 0 0 30px rgba(212, 175, 55, .5); }
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 50%;
+}
 
 .profile-main { flex: 1; min-width: 0; }
 
@@ -774,6 +1133,202 @@ function fmtTime(s) {
   font-size: 11px;
   color: var(--text-dim);
   margin-top: 3px;
+}
+
+/* ===== 聚灵阵小游戏 ===== */
+.game-wrap {
+  margin: 0 32px 24px;
+  padding: 18px 22px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(196, 154, 92, .28);
+  background:
+    radial-gradient(80% 120% at 100% -20%, rgba(200, 16, 46, .18), transparent 60%),
+    rgba(10, 7, 15, .8);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, .45);
+}
+.game-wrap .section-head { margin: 0 0 12px; }
+
+.game-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.meta-item {
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  letter-spacing: .5px;
+  color: rgba(233, 221, 205, .7);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(196, 154, 92, .25);
+}
+.meta-item b { color: #ffd27a; font-weight: 700; }
+
+.game-board {
+  position: relative;
+  min-height: 300px;
+  border-radius: 14px;
+  border: 1px solid rgba(196, 154, 92, .22);
+  background:
+    radial-gradient(60% 80% at 50% 50%, rgba(90, 12, 30, .35), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 28px),
+    rgba(6, 4, 10, .8);
+  overflow: hidden;
+}
+.game-board.playing { cursor: crosshair; }
+
+/* 待机 / 结算态 */
+.game-idle,
+.game-result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 20px;
+}
+.idle-sigil,
+.result-seal {
+  width: 62px;
+  height: 62px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-family: "STKaiti", "KaiTi", serif;
+  font-size: 34px;
+  font-weight: 700;
+  color: #f7e9c4;
+  background: linear-gradient(145deg, #6b0a16, #c8102e 70%, #8c0f1d);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 24px rgba(200, 16, 46, .55), inset 0 0 12px rgba(0, 0, 0, .45);
+  animation: seal-pulse 3.6s ease-in-out infinite;
+}
+@keyframes seal-pulse {
+  0%, 100% { box-shadow: 0 0 18px rgba(200, 16, 46, .45), inset 0 0 12px rgba(0, 0, 0, .45); }
+  50% { box-shadow: 0 0 32px rgba(200, 16, 46, .8), inset 0 0 12px rgba(0, 0, 0, .45); }
+}
+.game-idle h3,
+.game-result h3 {
+  margin: 4px 0 0;
+  font-family: "STKaiti", "KaiTi", serif;
+  font-size: 20px;
+  letter-spacing: 3px;
+  color: #f3e8d6;
+}
+.game-idle p,
+.game-result p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(233, 221, 205, .62);
+}
+.game-idle p b { color: #ffd27a; }
+
+.game-start,
+.game-again {
+  margin-top: 6px;
+  padding: 10px 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(230, 180, 100, .6);
+  background: linear-gradient(135deg, #7a0f1d, #c8102e 75%);
+  color: #ffeccc;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(200, 16, 46, .4);
+  transition: filter .18s, transform .18s;
+}
+.game-start:hover:not(:disabled),
+.game-again:hover:not(:disabled) { filter: brightness(1.15); transform: translateY(-2px); }
+.game-start:disabled,
+.game-again:disabled { opacity: .5; cursor: not-allowed; filter: grayscale(.5); }
+.game-close {
+  padding: 4px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 154, 92, .35);
+  background: rgba(12, 8, 18, .7);
+  color: var(--gold-soft);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+.game-close:hover { background: rgba(140, 15, 29, .45); color: #ffeccc; }
+
+.result-line { font-size: 14px !important; margin-top: 2px !important; }
+.result-line b { color: #ffe9a8; font-size: 16px; }
+.result-line b.gain { color: #8fe0bd; text-shadow: 0 0 10px rgba(143, 224, 189, .5); }
+.result-break { color: #ffd27a !important; font-weight: 700; }
+.result-sub { font-size: 12px !important; color: rgba(233, 221, 205, .45) !important; }
+
+/* 进行中 HUD */
+.game-hud {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  z-index: 2;
+  font-size: 14px;
+  color: #f3e8d6;
+  background: linear-gradient(180deg, rgba(6, 4, 10, .9), transparent);
+}
+.hud-time { font-variant-numeric: tabular-nums; font-weight: 700; color: #ffd27a; }
+.hud-score b { font-size: 18px; color: #8fe0bd; text-shadow: 0 0 10px rgba(143, 224, 189, .5); }
+.hud-combo {
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  color: #ffd27a;
+  background: rgba(200, 16, 46, .35);
+  border: 1px solid rgba(230, 180, 100, .5);
+}
+
+/* 灵石 / 血咒符 */
+.game-field { position: absolute; inset: 0; }
+.orb {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform .1s, box-shadow .18s;
+  animation: orb-in .2s ease-out;
+}
+@keyframes orb-in {
+  from { transform: translate(-50%, -50%) scale(.4); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+.orb:hover { transform: translate(-50%, -50%) scale(1.15); }
+.orb-spirit {
+  background: radial-gradient(circle at 50% 40%, rgba(120, 220, 180, .3), rgba(10, 40, 30, .85));
+  border: 1px solid rgba(143, 224, 189, .7);
+  box-shadow: 0 0 16px rgba(143, 224, 189, .45);
+}
+.orb-curse {
+  background: radial-gradient(circle at 50% 40%, rgba(200, 16, 46, .35), rgba(40, 6, 12, .9));
+  border: 1px solid rgba(255, 90, 90, .6);
+  box-shadow: 0 0 16px rgba(200, 16, 46, .5);
+}
+
+.game-tip {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: rgba(226, 196, 110, .65);
+  text-align: center;
 }
 
 /* ===== 联动记录 ===== */
@@ -1134,7 +1689,13 @@ function fmtTime(s) {
   .hero { padding: 26px 18px 18px; }
   .hero h1 { font-size: 21px; letter-spacing: 2px; }
   .profile-card { margin: 0 18px 14px; flex-wrap: wrap; }
+  .cultivation-bar { margin: 0 18px 16px; padding: 14px 16px 12px; }
+  .stats-head, .section-head { margin: 0 18px 10px; }
   .stats-row { grid-template-columns: repeat(2, 1fr); margin: 0 18px 18px; }
+  .game-wrap { margin: 0 18px 20px; padding: 16px 14px 14px; }
+  .game-board { min-height: 280px; }
+  .game-meta { gap: 6px; }
+  .meta-item { font-size: 11px; padding: 3px 9px; }
   .tabs-wrap { padding: 0 18px 20px; }
   .form-grid { grid-template-columns: 1fr; }
   .time { display: none; }
