@@ -56,7 +56,7 @@ CREATE TABLE `admin_user` (
   COMMENT = '后台管理员账号';
 
 INSERT INTO `admin_user` (`username`, `password`, `display_name`) VALUES
-  ('admin', 'e10adc3949ba59abbe56e057f20f883e', '寂幽门执事');
+  ('admin', 'e10adc3949ba59abbe56e057f20f883e', '天魔门执事');
 
 -- 5. 校验
 SELECT 'init done' AS result;

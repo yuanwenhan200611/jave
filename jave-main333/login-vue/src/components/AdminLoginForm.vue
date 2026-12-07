@@ -3,14 +3,14 @@
     <section class="login-card">
       <div class="card-head">
         <div class="crest" aria-hidden="true">
-          <svg viewBox="0 0 48 48" fill="none" stroke="#e8c66a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 42V17l16-10 16 10v25" />
             <path d="M15 42V23l9-6 9 6v19" opacity=".65" />
             <path d="M20 42V31h8v11" opacity=".45" />
           </svg>
         </div>
         <h1>执事台</h1>
-        <p>寂幽门 · 后台管理登录</p>
+        <p>天魔门 · 后台管理登录</p>
       </div>
 
       <form novalidate :aria-busy="loading" @submit.prevent="handleSubmit">
@@ -144,22 +144,10 @@ async function handleSubmit() {
   width: 100%;
   max-width: 420px;
   padding: 40px 38px 32px;
-  border: 1px solid rgba(196, 154, 92, .35);
-  border-radius: 18px;
-  background: rgba(14, 9, 20, .90);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 40px rgba(139, 107, 214, .12);
-  position: relative;
-  overflow: hidden;
-}
-
-.login-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .8), rgba(185, 164, 242, .6), transparent);
+  border: 1px solid var(--p-line-strong);
+  border-radius: 10px;
+  background: var(--p-panel);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
 }
 
 .card-head {
@@ -173,26 +161,25 @@ async function handleSubmit() {
   margin: 0 auto 14px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(212, 175, 55, .6);
-  border-radius: 14px;
-  background: linear-gradient(145deg, #3b215e, #8c0f1d);
-  box-shadow: 0 0 22px rgba(139, 107, 214, .3);
+  border: 1px solid var(--p-line-strong);
+  border-radius: 8px;
+  background: #101013;
+  color: var(--p-accent);
 }
 
 .crest svg { width: 26px; height: 26px; }
 
 .card-head h1 {
-  font-family: "STKaiti", "KaiTi", serif;
-  font-size: 27px;
-  letter-spacing: 6px;
-  color: var(--gold-soft);
+  font-size: 26px;
+  letter-spacing: 4px;
+  color: var(--p-text);
 }
 
 .card-head p {
   margin-top: 8px;
   font-size: 12px;
-  letter-spacing: 2px;
-  color: var(--text-dim);
+  letter-spacing: 1px;
+  color: var(--p-text-dim);
 }
 
 .field { margin-bottom: 16px; }
@@ -201,7 +188,7 @@ async function handleSubmit() {
   display: block;
   margin-bottom: 8px;
   font-size: 13px;
-  color: var(--text-soft);
+  color: var(--p-text-soft);
   letter-spacing: 1px;
 }
 
@@ -214,7 +201,7 @@ async function handleSubmit() {
   transform: translateY(-50%);
   width: 18px;
   height: 18px;
-  color: var(--text-dim);
+  color: var(--p-text-dim);
   pointer-events: none;
   z-index: 1;
 }
@@ -223,26 +210,25 @@ async function handleSubmit() {
   width: 100%;
   height: 46px;
   padding: 0 44px 0 42px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card-input);
-  color: var(--text);
+  border: 1px solid var(--p-line);
+  border-radius: 7px;
+  background: var(--p-input);
+  color: var(--p-text);
   font: inherit;
   font-size: 14px;
   outline: none;
-  transition: border-color .18s, box-shadow .18s;
+  transition: border-color .18s, background .18s;
 }
 
-.input-box input::placeholder { color: var(--text-dim); }
+.input-box input::placeholder { color: var(--p-text-dim); }
 
 .input-box input:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 4px rgba(139, 107, 214, .16);
+  border-color: var(--p-accent);
+  background: #0c0c0e;
 }
 
 .field.error .input-box input {
   border-color: var(--danger);
-  background: rgba(90, 12, 24, .35);
 }
 
 .err-tip {
@@ -262,16 +248,16 @@ async function handleSubmit() {
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: none;
-  color: var(--text-dim);
+  color: var(--p-text-dim);
   cursor: pointer;
   display: grid;
   place-items: center;
   z-index: 1;
 }
 
-.toggle-eye:hover { color: var(--gold-soft); background: rgba(212, 175, 55, .1); }
+.toggle-eye:hover { color: var(--p-text); background: rgba(255, 255, 255, .06); }
 .toggle-eye svg { width: 17px; height: 17px; }
 
 .server-error {
@@ -280,9 +266,9 @@ async function handleSubmit() {
   gap: 8px;
   margin: -2px 0 14px;
   padding: 9px 12px;
-  border: 1px solid rgba(255, 77, 94, .45);
-  border-radius: 9px;
-  background: rgba(90, 12, 24, .32);
+  border: 1px solid rgba(224, 82, 96, .4);
+  border-radius: 7px;
+  background: rgba(168, 38, 58, .12);
   color: var(--danger);
   font-size: 12px;
   line-height: 1.5;
@@ -292,33 +278,32 @@ async function handleSubmit() {
 
 .btn {
   width: 100%;
-  height: 48px;
+  height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   margin-top: 6px;
-  border: 1px solid rgba(212, 175, 55, .5);
-  border-radius: 10px;
-  background: linear-gradient(135deg, #3b215e 0%, #8c0f1d 60%, #c8102e 100%);
-  color: #f7e9c4;
+  border: 1px solid var(--p-accent);
+  border-radius: 7px;
+  background: var(--p-accent);
+  color: #fff;
   font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 5px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 4px;
   cursor: pointer;
-  box-shadow: 0 6px 22px rgba(139, 107, 214, .25);
-  transition: filter .18s, transform .15s;
+  transition: background .18s, opacity .2s;
 }
 
-.btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
+.btn:hover { background: var(--p-accent-hover); border-color: var(--p-accent-hover); }
+.btn:active { opacity: .9; }
 .btn.loading { opacity: .75; pointer-events: none; }
 
 .spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(247, 233, 196, .45);
+  border: 2px solid rgba(255, 255, 255, .45);
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin .7s linear infinite;
@@ -330,10 +315,10 @@ async function handleSubmit() {
   margin-top: 18px;
   text-align: center;
   font-size: 11px;
-  color: var(--text-dim);
+  color: var(--p-text-dim);
 }
 
-.demo-note b { color: var(--gold-soft); font-weight: 600; }
+.demo-note b { color: var(--p-accent-soft); font-weight: 600; }
 
 .back {
   margin-top: 14px;
@@ -342,12 +327,12 @@ async function handleSubmit() {
 }
 
 .back a {
-  color: var(--text-soft);
+  color: var(--p-text-soft);
   text-decoration: none;
-  border-bottom: 1px dashed var(--text-dim);
+  border-bottom: 1px dashed var(--p-text-dim);
 }
 
-.back a:hover { color: var(--gold-soft); }
+.back a:hover { color: var(--p-accent-soft); }
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 1.8s; }

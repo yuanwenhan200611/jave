@@ -28,7 +28,7 @@
   --gold: #d4af37;
   --gold-soft: #e8c66a;
 
-  /* 幽紫：寂幽门的夜色点缀（登录/注册页用） */
+  /* 幽紫：旧版夜色点缀（宗门页面仍可能引用，认证页已改用朴素暗黑变量） */
   --violet: #8b6bd6;
   --violet-soft: #b9a4f2;
 
@@ -38,6 +38,20 @@
 
   /* 煞气辉光 */
   --glow: rgba(200, 16, 46, 0.35);
+
+  /* ===== 朴素暗黑（认证页：登录 / 注册 / 后台登录专用） =====
+     简洁的深灰黑 + 一点天魔门暗红点缀，去掉花哨的渐变与光晕。 */
+  --p-bg: #0d0d0f;
+  --p-panel: rgba(20, 20, 23, .96);
+  --p-input: rgba(10, 10, 12, .9);
+  --p-line: rgba(255, 255, 255, .10);
+  --p-line-strong: rgba(255, 255, 255, .20);
+  --p-text: #e7e7ea;
+  --p-text-soft: #9b9ba3;
+  --p-text-dim: #6c6c74;
+  --p-accent: #a8263a;
+  --p-accent-hover: #c03048;
+  --p-accent-soft: #d98a96;
 }
 
 * {
@@ -68,10 +82,7 @@ body::before {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background:
-    radial-gradient(1100px 560px at 12% -12%, rgba(200, 16, 46, .18), transparent 60%),
-    radial-gradient(900px 520px at 112% 118%, rgba(123, 15, 29, .24), transparent 55%),
-    linear-gradient(160deg, #0a0710 0%, #160c1e 50%, #0a0710 100%);
+  background: linear-gradient(160deg, #0d0d0f 0%, #141418 50%, #0d0d0f 100%);
 }
 
 #app {

@@ -3,7 +3,7 @@
     <header class="admin-nav">
       <div class="admin-brand">
         <span class="admin-mark">寂</span>
-        <span>寂幽门 · 执事台</span>
+        <span>天魔门 · 执事台</span>
         <span class="tag">后台管理</span>
       </div>
       <div class="admin-user">

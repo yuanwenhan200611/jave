@@ -8,7 +8,7 @@
           <circle cx="24" cy="24" r="3.4" fill="#e8c66a" stroke="none" />
         </svg>
       </span>
-      <span class="nav-title">寂幽门</span>
+      <span class="nav-title">天魔门</span>
     </div>
 
     <ul class="nav-links">
@@ -23,7 +23,7 @@
     </ul>
 
     <div class="nav-user">
-      <button class="admin-entry" type="button" title="进入寂幽门后台管理系统" @click="openAdmin">后台管理</button>
+      <button class="admin-entry" type="button" title="进入天魔门后台管理系统" @click="openAdmin">后台管理</button>
       <span class="avatar" title="进入洞府" @click="go('profile')">
         <img v-if="isImageUrl(avatarIcon)" :src="avatarIcon" :alt="username" class="nav-avatar-img" />
         <template v-else>{{ avatarIcon || avatarChar }}</template>

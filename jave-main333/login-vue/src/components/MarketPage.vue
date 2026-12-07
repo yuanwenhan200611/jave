@@ -236,7 +236,7 @@
       </ul>
     </section>
 
-    <footer class="page-foot">© 2026 寂幽门 · 坊市 · 灵石一响，好货登场</footer>
+    <footer class="page-foot">© 2026 天魔门 · 坊市 · 灵石一响，好货登场</footer>
   </div>
 </template>
 

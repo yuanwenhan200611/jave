@@ -1,11 +1,11 @@
 <template>
   <!-- 全屏背景层：所有页面（登录 / 注册 / 宗门各堂）共用同一张魔宗背景图 -->
-  <div class="app-bg" aria-hidden="true">
+  <div class="app-bg" :class="{ 'is-auth': isAuthView }" aria-hidden="true">
     <img class="app-bg-img" src="./assets/bg-main.jpg" alt="">
-    <div class="app-bg-veil"></div>
+    <div class="app-bg-veil" :class="{ 'is-auth': isAuthView }"></div>
   </div>
 
-  <div class="wrap" :class="{ 'is-home': isSectView, 'is-admin': isAdminView }">
+  <div class="wrap" :class="{ 'is-auth': isAuthView, 'is-home': isSectView, 'is-admin': isAdminView }">
     <BrandPanel v-if="showBrand" />
 
     <LoginForm
@@ -144,6 +144,8 @@ const SECT_VIEWS = ['home', 'secret', 'skill', 'cultivation', 'quest', 'market',
 const isSectView = computed(() => SECT_VIEWS.includes(view.value))
 // 后台自己有完整布局：不展示品牌栏，也不套登录卡片
 const isAdminView = computed(() => view.value === 'adminLogin' || view.value === 'admin')
+// 登录 / 注册：朴素暗黑风格的认证卡片（区别于宗门各页）
+const isAuthView = computed(() => view.value === 'login' || view.value === 'register')
 const showBrand = computed(() => !isSectView.value && !isAdminView.value)
 
 // 导航栏的后台入口：通过 provide 下发，避免每个宗门页面都转发一层事件
@@ -225,7 +227,7 @@ function handleLogout() {
   filter: brightness(1.08) saturate(1.08) contrast(1.02);
 }
 
-/* 可读性遮罩：只在顶部导航区稍压暗，底部大面积放亮让骷髅可见 */
+/* 可读性遮罩：宗门各页保留骷髅背景的层次 */
 .app-bg-veil {
   position: absolute;
   inset: 0;
@@ -244,13 +246,22 @@ function handleLogout() {
   background-repeat: repeat, no-repeat, no-repeat, no-repeat;
 }
 
+/* 认证页：背景图整体压暗、去饱和，只留一层夜色，突出朴素表单 */
+.app-bg:has(+ .wrap.is-auth) .app-bg-img,
+.app-bg.is-auth .app-bg-img {
+  filter: brightness(.42) saturate(.35) contrast(1.02);
+}
+
+.app-bg-veil.is-auth {
+  background: linear-gradient(160deg, rgba(6, 6, 8, .86) 0%, rgba(10, 10, 13, .78) 100%);
+}
+
 .wrap {
   position: relative;
   z-index: 1;
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  /* 登录/注册：只留一层薄暗底保证表单可读，背景仍透出来 */
   background: rgba(8, 5, 12, .40);
   border: 1px solid rgba(196, 154, 92, .28);
   border-radius: 22px;
@@ -261,6 +272,15 @@ function handleLogout() {
     0 0 0 1px rgba(212, 175, 55, .06),
     0 24px 60px rgba(0, 0, 0, .55),
     0 0 50px rgba(200, 16, 46, .12);
+}
+
+/* 认证页：朴素暗黑容器——直角小、细边框、无彩色辉光 */
+.wrap.is-auth {
+  max-width: 880px;
+  background: var(--p-panel);
+  border: 1px solid var(--p-line-strong);
+  border-radius: 10px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
 }
 
 /* 首页与宗门四堂：外层容器完全透明，由内部 .home/.page 面板负责遮罩，
@@ -275,8 +295,8 @@ function handleLogout() {
   overflow: visible;
 }
 
-/* 登录/注册卡片顶边的一缕幽光，缓慢扫过 */
-.wrap:not(.is-home):not(.is-admin)::before {
+/* 顶边扫光：只给非认证的旧视图，朴素认证页不需要 */
+.wrap:not(.is-auth):not(.is-home):not(.is-admin)::before {
   content: "";
   position: absolute;
   top: 0;
@@ -306,7 +326,7 @@ function handleLogout() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wrap:not(.is-home):not(.is-admin)::before { animation: none; }
+  .wrap:not(.is-auth):not(.is-home):not(.is-admin)::before { animation: none; }
 }
 
 @media (max-width: 780px) {

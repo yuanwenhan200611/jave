@@ -824,7 +824,7 @@ CREATE TABLE IF NOT EXISTS `admin_user` (
 
 -- MD5("123456") = e10adc3949ba59abbe56e057f20f883e
 INSERT INTO `admin_user` (`username`, `password`, `display_name`)
-SELECT 'admin', 'e10adc3949ba59abbe56e057f20f883e', '寂幽门执事'
+SELECT 'admin', 'e10adc3949ba59abbe56e057f20f883e', '天魔门执事'
 WHERE NOT EXISTS (SELECT 1 FROM `admin_user` WHERE `username` = 'admin');
 
 SELECT COUNT(*) AS admin_user_ready FROM `admin_user`;

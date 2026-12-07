@@ -29,7 +29,10 @@
         </div>
         <div class="my-info">
           <div class="my-name">
-            <span class="rank-avatar">{{ myEntry.icon || '🧙' }}</span>
+            <span class="rank-avatar">
+              <img v-if="isImageUrl(myEntry.icon)" class="avatar-img" :src="myEntry.icon.trim()" :alt="myEntry.name" />
+              <template v-else>{{ myEntry.icon || '🧙' }}</template>
+            </span>
             <h2>{{ myEntry.name }}</h2>
             <span class="realm-pill" :class="realmClass(myEntry.realm)">{{ myEntry.realmFull || myEntry.realm }}</span>
             <span v-if="myEntry.title" class="rank-title">{{ myEntry.title }}</span>
@@ -53,7 +56,10 @@
         </div>
         <div class="my-info">
           <div class="my-name">
-            <span class="rank-avatar">{{ myAllEntry.icon || '🧙' }}</span>
+            <span class="rank-avatar">
+              <img v-if="isImageUrl(myAllEntry.icon)" class="avatar-img" :src="myAllEntry.icon.trim()" :alt="myAllEntry.name" />
+              <template v-else>{{ myAllEntry.icon || '🧙' }}</template>
+            </span>
             <h2>{{ myAllEntry.name }}</h2>
             <span class="realm-pill" :class="realmClass(myAllEntry.realm)">{{ myAllEntry.realmFull || myAllEntry.realm }}</span>
             <span v-if="myAllEntry.title" class="rank-title">{{ myAllEntry.title }}</span>
@@ -113,7 +119,10 @@
           :class="'p-' + slot.rank"
         >
           <span class="podium-crown">{{ slot.rank === 1 ? '👑' : slot.rank === 2 ? '🥈' : '🥉' }}</span>
-          <span class="podium-avatar">{{ slot.m.icon || '🧑‍🦲' }}</span>
+          <span class="podium-avatar">
+            <img v-if="isImageUrl(slot.m.icon)" class="avatar-img" :src="slot.m.icon.trim()" :alt="slot.m.name" />
+            <template v-else>{{ slot.m.icon || '🧑‍🦲' }}</template>
+          </span>
           <h3>{{ slot.m.name }}<em v-if="slot.m.me">本座</em></h3>
           <span class="podium-realm" :class="realmClass(slot.m.realm)">{{ slot.m.realmFull || slot.m.realm }} · {{ slot.m.title }}</span>
           <b class="podium-value">{{ boardValue(slot.m) }}</b>
@@ -169,7 +178,10 @@
             ]"
           >
             <span class="rank-no" :class="{ medal: idx < 3 && !keyword }">{{ globalRank(m) }}</span>
-            <span class="rank-avatar">{{ m.icon || '🧑‍🦲' }}</span>
+            <span class="rank-avatar">
+              <img v-if="isImageUrl(m.icon)" class="avatar-img" :src="m.icon.trim()" :alt="m.name" />
+              <template v-else>{{ m.icon || '🧑‍🦲' }}</template>
+            </span>
             <div class="rank-main">
               <h3>
                 {{ m.name }}
@@ -188,7 +200,7 @@
       </section>
     </template>
 
-    <footer class="page-foot">© 2026 寂幽门 · 宗门榜 · 长老执宗，弟子蓄势</footer>
+    <footer class="page-foot">© 2026 天魔门 · 宗门榜 · 长老执宗，弟子蓄势</footer>
   </div>
 </template>
 
@@ -216,6 +228,11 @@ const props = defineProps({
 const emit = defineEmits(['nav', 'logout'])
 
 const { showToast } = useToast()
+
+/** 头像字段为 http/https 图片链接时按图片渲染，否则按 emoji 渲染（与洞府/导航口径一致） */
+function isImageUrl(value) {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())
+}
 
 const members = ref([])
 const allMembers = ref([])
@@ -796,6 +813,16 @@ function fmtDate(s) {
   background: rgba(0, 0, 0, .35);
   border: 1px solid var(--border-strong);
   flex-shrink: 0;
+  overflow: hidden;
+}
+/* 图片头像铺满圆形容器（emoji 头像保持原有居中渲染） */
+.rank-avatar .avatar-img,
+.podium-avatar .avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
 }
 .rank-main { flex: 1; min-width: 0; }
 .rank-main h3 { font-size: 15px; color: #f3e8d6; letter-spacing: 1px; margin: 0 0 3px; }

@@ -1,8 +1,8 @@
 <template>
   <main class="form-side">
     <div class="form-head">
-      <h2>入我幽门</h2>
-      <p>斩断尘缘，共赴寂夜</p>
+      <h2>投身天魔门</h2>
+      <p>斩断尘缘，共证魔道</p>
     </div>
 
     <form novalidate @submit.prevent="handleSubmit">
@@ -209,32 +209,30 @@ async function handleSubmit() {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  background: #141417;
 }
 
 .form-head h2 {
-  font-family: "STKaiti", "KaiTi", serif;
-  font-size: 27px;
+  font-size: 26px;
   font-weight: 700;
-  letter-spacing: 6px;
-  color: var(--gold-soft);
-  text-shadow: 0 2px 16px rgba(200, 16, 46, .4);
+  letter-spacing: 4px;
+  color: var(--p-text);
 }
 
 .form-head p {
   margin-top: 8px;
   font-size: 13px;
-  color: var(--text-soft);
-  letter-spacing: 2px;
+  color: var(--p-text-soft);
+  letter-spacing: 1px;
 }
 
-/* 与登录页统一的门匾细线 */
 .form-head::after {
   content: "";
   display: block;
-  width: 54px;
-  height: 1px;
+  width: 40px;
+  height: 2px;
   margin-top: 14px;
-  background: linear-gradient(90deg, var(--gold), rgba(185, 164, 242, .55), transparent);
+  background: var(--p-accent);
 }
 
 form {
@@ -250,7 +248,7 @@ form {
   font-size: 13px;
   font-weight: 500;
   margin-bottom: 8px;
-  color: var(--text-soft);
+  color: var(--p-text-soft);
   letter-spacing: 1px;
 }
 
@@ -265,7 +263,7 @@ form {
   transform: translateY(-50%);
   width: 18px;
   height: 18px;
-  color: var(--text-dim);
+  color: var(--p-text-dim);
   pointer-events: none;
   z-index: 1;
 }
@@ -274,33 +272,28 @@ form {
   width: 100%;
   height: 46px;
   padding: 0 44px 0 42px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--p-line);
+  border-radius: 7px;
   font-size: 14px;
   font-family: inherit;
-  color: var(--text);
-  background: var(--card-input);
-  transition: border-color .18s, box-shadow .18s, background .18s;
+  color: var(--p-text);
+  background: var(--p-input);
+  transition: border-color .18s, background .18s;
   outline: none;
 }
 
 .input-box input::placeholder {
-  color: var(--text-dim);
+  color: var(--p-text-dim);
 }
 
 .input-box input:focus {
-  border-color: var(--gold);
-  background: rgba(28, 18, 36, .9);
-  box-shadow: 0 0 0 4px rgba(200, 16, 46, .18), 0 0 14px rgba(212, 175, 55, .16);
+  border-color: var(--p-accent);
+  background: #0c0c0e;
 }
 
 .field.error .input-box input,
 .field.error .captcha-img {
   border-color: var(--danger);
-}
-
-.field.error .input-box input {
-  background: rgba(90, 12, 24, .35);
 }
 
 .toggle-eye {
@@ -313,16 +306,16 @@ form {
   border: 0;
   background: none;
   cursor: pointer;
-  color: var(--text-dim);
+  color: var(--p-text-dim);
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 6px;
   z-index: 1;
 }
 
 .toggle-eye:hover {
-  color: var(--gold-soft);
-  background: rgba(212, 175, 55, .12);
+  color: var(--p-text);
+  background: rgba(255, 255, 255, .06);
 }
 
 .toggle-eye svg {
@@ -356,10 +349,10 @@ form {
   width: 112px;
   height: 46px;
   flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--p-line);
+  border-radius: 7px;
   cursor: pointer;
-  background: #efeaf6;
+  background: #e8e8ea;
   transition: border-color .18s;
   display: block;
   object-fit: cover;
@@ -370,40 +363,37 @@ form {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: var(--text-dim);
+  color: var(--p-text-dim);
   user-select: none;
 }
 
 .captcha-img:hover {
-  border-color: var(--gold);
+  border-color: var(--p-accent);
 }
 
 .btn {
   width: 100%;
-  height: 48px;
+  height: 46px;
   margin-top: 6px;
-  border: 1px solid rgba(212, 175, 55, .5);
-  border-radius: 10px;
+  border: 1px solid var(--p-accent);
+  border-radius: 7px;
   cursor: pointer;
-  background: linear-gradient(135deg, #8c0f1d 0%, #c8102e 55%, #e23a4e 100%);
-  color: #f7e9c4;
-  font-size: 16px;
-  font-weight: 700;
+  background: var(--p-accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
   font-family: inherit;
-  letter-spacing: 6px;
-  transition: transform .15s, box-shadow .2s, opacity .2s, filter .2s;
-  box-shadow: 0 6px 22px rgba(200, 16, 46, .4), inset 0 0 12px rgba(0, 0, 0, .3);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
+  letter-spacing: 4px;
+  transition: background .18s, opacity .2s;
 }
 
 .btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.12);
-  box-shadow: 0 10px 28px rgba(200, 16, 46, .5);
+  background: var(--p-accent-hover);
+  border-color: var(--p-accent-hover);
 }
 
 .btn:active {
-  transform: translateY(0);
+  opacity: .9;
 }
 
 .btn.loading {
@@ -415,11 +405,11 @@ form {
   margin-top: 20px;
   text-align: center;
   font-size: 13px;
-  color: var(--text-soft);
+  color: var(--p-text-soft);
 }
 
 .signup a {
-  color: var(--gold-soft);
+  color: var(--p-accent-soft);
   text-decoration: none;
   font-weight: 600;
 }
