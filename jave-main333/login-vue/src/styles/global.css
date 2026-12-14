@@ -1,57 +1,76 @@
-/* 全局样式：天命大反派 · 修仙（魔宗）主题变量、重置、页面底色 */
+/* ============================================================
+   《诡异复苏》全局样式 —— 驭诡局内部系统界面
+   基调：低饱和暗调 / 极简冷峻 / 官方档案风
+   冷静压抑，与鬼域的惊悚形成反差。无衬线、细线、克制动效。
+   ============================================================ */
 
 :root {
-  /* 底色：玄夜 + 血气 */
-  --bg: #0a0710;
-  --bg-2: #120a18;
+  /* 底色：深灰（非纯黑），冷而克制 */
+  --bg: #17191c;
+  --bg-2: #1b1e21;
+  --bg-deep: #131517;
 
-  /* 面板：墨玉黑，半透出煞气 */
-  --card: rgba(22, 15, 30, 0.92);
-  --card-solid: #16101e;
-  --card-input: rgba(12, 8, 18, 0.85);
+  /* 面板：半透明深色底板，细边框，无辉光 */
+  --card: rgba(31, 34, 38, .72);
+  --card-solid: #1e2124;
+  --card-input: #1a1d20;
 
-  /* 文字 */
-  --text: #ece6f5;
-  --text-soft: #9a8fb0;
-  --text-dim: #6f6585;
+  /* 文字：冷白主色 / 次级 / 淡 */
+  --text: #d6dce0;
+  --text-soft: #98a2a9;
+  --text-dim: #646e75;
 
-  /* 描边：玄金微光 */
-  --border: rgba(196, 154, 92, 0.22);
-  --border-strong: rgba(196, 154, 92, 0.45);
+  /* 描边：极细冷灰 */
+  --border: rgba(150, 162, 170, .15);
+  --border-strong: rgba(155, 168, 176, .28);
 
-  /* 主色：血玉红（魔） */
-  --primary: #c8102e;
-  --primary-dark: #7a0f1d;
-  --primary-light: #e23a4e;
+  /* 主交互色：低饱和冷灰蓝（系统界面色，不再是幽青高饱和） */
+  --primary: #7c8a92;
+  --primary-dark: #55626a;
+  --primary-light: #aab6bd;
 
-  /* 玄金 */
-  --gold: #d4af37;
-  --gold-soft: #e8c66a;
+  /* 警示暗红：低饱和、压暗 */
+  --blood: #8f3540;
+  --blood-soft: #b15660;
+  --danger: #9d3f48;
+  --success: #6f8f79;
 
-  /* 幽紫：旧版夜色点缀（宗门页面仍可能引用，认证页已改用朴素暗黑变量） */
-  --violet: #8b6bd6;
-  --violet-soft: #b9a4f2;
+  /* 冷蓝：交互提示 / 据点预警光点 / 休息按钮 */
+  --cool: #5b8496;
+  --cool-soft: #8fb4c3;
 
-  /* 状态色 */
-  --danger: #ff4d5e;
-  --success: #4cc38a;
+  /* 纸褐：档案页冷灰褐卷宗色 */
+  --paper: #26241f;
+  --paper-2: #2c2924;
+  --paper-line: rgba(196, 184, 160, .16);
+  --paper-text: #cfc8b9;
 
-  /* 煞气辉光 */
-  --glow: rgba(200, 16, 46, 0.35);
+  /* 旧变量兼容映射（收敛为冷灰） */
+  --gold: #9c927b;
+  --gold-soft: #c1b69e;
+  --violet: #7c8a92;
+  --violet-soft: #aab6bd;
+  --glow: transparent;
 
-  /* ===== 朴素暗黑（认证页：登录 / 注册 / 后台登录专用） =====
-     简洁的深灰黑 + 一点天魔门暗红点缀，去掉花哨的渐变与光晕。 */
-  --p-bg: #0d0d0f;
-  --p-panel: rgba(20, 20, 23, .96);
-  --p-input: rgba(10, 10, 12, .9);
-  --p-line: rgba(255, 255, 255, .10);
-  --p-line-strong: rgba(255, 255, 255, .20);
-  --p-text: #e7e7ea;
-  --p-text-soft: #9b9ba3;
-  --p-text-dim: #6c6c74;
-  --p-accent: #a8263a;
-  --p-accent-hover: #c03048;
-  --p-accent-soft: #d98a96;
+  /* 危险等级：低饱和区分 —— D浅绿 / C黄 / B橙 / A深红 / S暗血红 */
+  --risk-d: #7f9c86;
+  --risk-c: #b6a25e;
+  --risk-b: #bd8a56;
+  --risk-a: #a24a4f;
+  --risk-s: #7d2b35;
+
+  /* 认证页（登录 / 注册 / 后台登录）专用：朴素冷灰暗黑 */
+  --p-bg: #15181b;
+  --p-panel: #1b1f22;
+  --p-input: #171a1d;
+  --p-line: rgba(150, 162, 170, .14);
+  --p-line-strong: rgba(155, 168, 176, .26);
+  --p-text: #d6dce0;
+  --p-text-soft: #98a2a9;
+  --p-text-dim: #646e75;
+  --p-accent: #7c8a92;
+  --p-accent-hover: #9aa8b0;
+  --p-accent-soft: #aab6bd;
 }
 
 * {
@@ -60,8 +79,9 @@
   box-sizing: border-box;
 }
 
+/* 全部无衬线 */
 body {
-  font-family: "STKaiti", "KaiTi", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   min-height: 100vh;
   background: var(--bg);
   display: flex;
@@ -69,24 +89,74 @@ body {
   justify-content: center;
   padding: 24px;
   color: var(--text);
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   position: relative;
   overflow-x: hidden;
 }
 
-/* 全屏背景层由 App.vue 的 .app-bg 提供（object-fit: cover 铺满视口）；
-   这里只保留一层深色兜底，避免图片加载前出现纯白闪屏。 */
+/* 纯深灰兜底：无贴图、无光晕，只有极淡的冷灰渐层 */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background: linear-gradient(160deg, #0d0d0f 0%, #141418 50%, #0d0d0f 100%);
+  background: linear-gradient(180deg, #191c1f 0%, #15181b 55%, #131517 100%);
+}
+
+/* 边缘晕影：高侵蚀失真时缓慢显隐，营造页面边缘的轻微扭曲感 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(125, 43, 53, .22) 100%);
+  transition: opacity 1.2s ease;
+}
+body.fx-distortion[data-erosion="high"]::after {
+  animation: gx-vignette 9s ease-in-out infinite;
+}
+@keyframes gx-vignette {
+  0%, 100% { opacity: .12; }
+  50% { opacity: .55; }
 }
 
 #app {
   width: 100%;
   position: relative;
   z-index: 1;
+}
+
+/* ---------- 高侵蚀视觉失真 ----------
+   只在「设置开启 fx-distortion」且「侵蚀 >= 70」时触发；
+   缓慢、轻微的边缘扭曲 + 文字发虚，不闪烁、不持续抖动。 */
+body.fx-distortion[data-erosion="high"] .gx-page {
+  animation: gx-distort 9s ease-in-out infinite;
+}
+@keyframes gx-distort {
+  0%, 100% { filter: none; transform: none; }
+  46% { filter: blur(.2px); transform: none; }
+  50% { filter: blur(.5px) contrast(.97); transform: translateX(1px) skewX(.12deg); }
+  54% { filter: blur(.2px); transform: translateX(-1px) skewX(-.1deg); }
+  58% { filter: none; transform: none; }
+}
+
+body.fx-distortion[data-erosion="high"] .gx-hero h1,
+body.fx-distortion[data-erosion="high"] .gx-panel-title {
+  animation: gx-text-blur 9s ease-in-out infinite;
+}
+@keyframes gx-text-blur {
+  0%, 100% { text-shadow: none; opacity: 1; }
+  50% { text-shadow: 0 0 1px rgba(177, 86, 96, .35); opacity: .9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.fx-distortion[data-erosion="high"] .gx-page,
+  body.fx-distortion[data-erosion="high"] .gx-hero h1,
+  body.fx-distortion[data-erosion="high"] .gx-panel-title,
+  body.fx-distortion[data-erosion="high"]::after { animation: none; }
 }

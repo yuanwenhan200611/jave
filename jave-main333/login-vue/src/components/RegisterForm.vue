@@ -1,13 +1,13 @@
 <template>
   <main class="form-side">
     <div class="form-head">
-      <h2>投身天魔门</h2>
-      <p>斩断尘缘，共证魔道</p>
+      <h2>申请加入收容局</h2>
+      <p>登记在册，方可合法收容</p>
     </div>
 
     <form novalidate @submit.prevent="handleSubmit">
       <div class="field" :class="{ error: errors.username }">
-        <label for="reg-username">取一道号</label>
+        <label for="reg-username">取调查员编号</label>
         <div class="input-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -26,7 +26,7 @@
       </div>
 
       <div class="field" :class="{ error: errors.password }">
-        <label for="reg-password">设护身秘咒</label>
+        <label for="reg-password">设接入密钥</label>
         <div class="input-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" />
@@ -36,7 +36,7 @@
             id="reg-password"
             v-model="form.password"
             :type="showPassword ? 'text' : 'password'"
-            placeholder="至少 6 位秘咒"
+            placeholder="至少 6 位密钥"
             autocomplete="new-password"
             @input="errors.password = false"
           >
@@ -51,11 +51,11 @@
             </svg>
           </button>
         </div>
-        <div class="err-tip">秘咒不能少于 6 位</div>
+        <div class="err-tip">密钥不能少于 6 位</div>
       </div>
 
       <div class="field" :class="{ error: errors.confirm }">
-        <label for="reg-confirm">再诵一遍秘咒</label>
+        <label for="reg-confirm">再输入一遍密钥</label>
         <div class="input-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 12l2 2 4-4" />
@@ -66,16 +66,16 @@
             id="reg-confirm"
             v-model="form.confirm"
             :type="showPassword ? 'text' : 'password'"
-            placeholder="请再次输入秘咒"
+            placeholder="请再次输入密钥"
             autocomplete="new-password"
             @input="errors.confirm = false"
           >
         </div>
-        <div class="err-tip">两次输入的秘咒不一致</div>
+        <div class="err-tip">两次输入的密钥不一致</div>
       </div>
 
       <div class="field" :class="{ error: errors.captcha }">
-        <label for="reg-captcha">渡劫法印</label>
+        <label for="reg-captcha">验证印记</label>
         <div class="captcha-box">
           <div class="input-box captcha-input">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -106,11 +106,11 @@
       </div>
 
       <button type="submit" class="btn" :class="{ loading }" :disabled="loading">
-        {{ loading ? '证道中…' : '证 道' }}
+        {{ loading ? '登记中…' : '登 记' }}
       </button>
     </form>
 
-    <p class="signup">已有名号？<a href="#" @click.prevent="emit('back')">返回登临</a></p>
+    <p class="signup">已有编号？<a href="#" @click.prevent="emit('back')">返回接入</a></p>
   </main>
 </template>
 
@@ -137,8 +137,8 @@ const errors = reactive({
   captcha: false
 })
 
-const usernameTip = ref('请输入道号')
-const captchaTip = ref('请输入法印字符')
+const usernameTip = ref('请输入调查员编号')
+const captchaTip = ref('请输入印记字符')
 const showPassword = ref(false)
 const loading = ref(false)
 
@@ -152,7 +152,7 @@ async function refreshCaptcha() {
     captchaId.value = data.captchaId
     captchaImage.value = data.image
   } catch (err) {
-    showToast(err.message || '获取法印失败')
+    showToast(err.message || '获取印记失败')
   }
   form.captcha = ''
   errors.captcha = false
@@ -162,10 +162,10 @@ onMounted(refreshCaptcha)
 
 function validate() {
   if (!form.username) {
-    usernameTip.value = '请输入道号'
+    usernameTip.value = '请输入调查员编号'
     errors.username = true
   } else if (!/^[A-Za-z0-9_]{3,20}$/.test(form.username)) {
-    usernameTip.value = '道号需为 3-20 位字母、数字或下划线'
+    usernameTip.value = '编号需为 3-20 位字母、数字或下划线'
     errors.username = true
   }
 
@@ -174,7 +174,7 @@ function validate() {
 
   // 验证码是否正确由后端校验，前端只做非空检查
   if (!form.captcha) {
-    captchaTip.value = '请输入法印字符'
+    captchaTip.value = '请输入印记字符'
     errors.captcha = true
   }
 
@@ -192,10 +192,10 @@ async function handleSubmit() {
       captchaId: captchaId.value,
       captcha: form.captcha
     })
-    showToast(`证道成功，恭迎 ${res.username} 道友入宗`)
+    showToast(`登记成功，欢迎调查员 ${res.username}`)
     emit('success', res)
   } catch (err) {
-    showToast(err.message || '证道失败，请稍后重试')
+    showToast(err.message || '登记失败，请稍后重试')
     refreshCaptcha() // 注册失败（含验证码错误）后自动换一张
   } finally {
     loading.value = false

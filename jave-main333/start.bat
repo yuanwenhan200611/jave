@@ -32,6 +32,8 @@ REM ÖĞÎÄÖÖ×ÓÊı¾İ»á±¨ Incorrect string value£¬½Å±¾ÖĞ¶Ïµ¼ÖÂ¹¦·¨/×ÚÃÅ°ñ/ÂÛµÀÈ«²¿Îª¿
 "%MYSQL_BIN%" -uroot -p123456 --default-character-set=utf8mb4 --force < "%ROOT%sql\user_profile.sql" >nul 2>&1
 "%MYSQL_BIN%" -uroot -p123456 --default-character-set=utf8mb4 --force < "%ROOT%sql\seed_content.sql" >nul 2>&1
 "%MYSQL_BIN%" -uroot -p123456 --default-character-set=utf8mb4 --force < "%ROOT%sql\seed_sect.sql" >nul 2>&1
+REM ¹îÒì¸´ËÕÒµÎñ¿â£¨6´óÖ÷Ò³£ºËÑË÷/ÈÎÎñ/¹îÎï/µµ°¸/¾İµã/×´Ì¬£©£¬ÃİµÈ½¨±í+ÖÖ×Ó
+"%MYSQL_BIN%" -uroot -p123456 --default-character-set=utf8mb4 --force < "%ROOT%sql\gx_db.sql" >nul 2>&1
 
 echo [3/5] Ç°¶Ë£º°²×°ÒÀÀµ²¢Æô¶¯ Vite(5173) ...
 start "login-vue" cmd /k "pushd "%FE%" && (npm ci --prefer-offline --no-audit --no-fund --progress=false || npm install --prefer-offline --no-audit --no-fund --progress=false) && npm run dev"

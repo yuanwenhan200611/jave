@@ -3,38 +3,38 @@
     <header class="admin-nav">
       <div class="admin-brand">
         <span class="admin-mark">寂</span>
-        <span>天魔门 · 执事台</span>
+        <span>诡秘收容局 · 档案管理台</span>
         <span class="tag">后台管理</span>
       </div>
       <div class="admin-user">
         <span>{{ adminName }}</span>
-        <button type="button" @click="emit('back')">返回宗门</button>
+        <button type="button" @click="emit('back')">返回终端</button>
         <button type="button" class="danger" @click="handleLogout">退出后台</button>
       </div>
     </header>
 
     <section class="admin-hero">
       <div>
-        <h1>洞府数据管理</h1>
-        <p>管理首页「修行速览」与洞府页展示的会员档案：道号、头像、境界、修为、堂口与道语。</p>
+        <h1>调查员档案管理</h1>
+        <p>管理调查员档案：编号、头像、境界、修为、所属部门与备注。</p>
       </div>
     </section>
 
     <section class="stat-grid">
       <div class="stat-card">
-        <span class="stat-label">洞府档案</span>
+        <span class="stat-label">调查员档案</span>
         <b>{{ summary.profileCount ?? 0 }}</b>
-        <small>份会员档案</small>
+        <small>份调查员档案</small>
       </div>
       <div class="stat-card">
-        <span class="stat-label">注册会员</span>
+        <span class="stat-label">注册调查员</span>
         <b>{{ summary.userCount ?? 0 }}</b>
-        <small>前台账号</small>
+        <small>终端账号</small>
       </div>
       <div class="stat-card">
         <span class="stat-label">修为总量</span>
         <b>{{ formatNumber(summary.totalCultivation || 0) }}</b>
-        <small>全宗累计修为</small>
+        <small>全体累计修为</small>
       </div>
       <div class="stat-card">
         <span class="stat-label">当前境界分布</span>
@@ -45,7 +45,7 @@
 
     <section class="panel">
       <div class="toolbar">
-        <input v-model="keyword" type="text" placeholder="搜索账号或道号" @keyup.enter="reload">
+        <input v-model="keyword" type="text" placeholder="搜索账号或编号" @keyup.enter="reload">
         <button type="button" @click="reload">搜 索</button>
         <button type="button" class="primary" @click="openCreate">＋ 新增档案</button>
         <span v-if="loading" class="loading-hint">读取中…</span>
@@ -58,7 +58,7 @@
           <thead>
             <tr>
               <th>账号</th>
-              <th>道号</th>
+              <th>编号</th>
               <th>头像</th>
               <th>境界</th>
               <th>修为</th>
@@ -85,7 +85,7 @@
               </td>
             </tr>
             <tr v-if="!loading && !rows.length">
-              <td colspan="8" class="empty">暂无洞府档案，换个关键词或新增一份</td>
+              <td colspan="8" class="empty">暂无调查员档案，换个关键词或新增一份</td>
             </tr>
           </tbody>
         </table>
@@ -100,15 +100,15 @@
 
     <div v-if="dialog" class="modal-mask" @click.self="closeDialog">
       <form class="modal" @submit.prevent="save">
-        <h2>{{ editing ? '编辑洞府档案' : '新增洞府档案' }}</h2>
-        <p class="modal-sub">{{ editing ? '修改后会同步到首页修行速览与洞府页。' : '为已注册会员创建一份洞府档案。' }}</p>
+        <h2>{{ editing ? '编辑调查员档案' : '新增调查员档案' }}</h2>
+        <p class="modal-sub">{{ editing ? '修改后会同步到调查员终端。' : '为已注册调查员创建一份调查员档案。' }}</p>
 
         <label>
           <span>账号</span>
-          <input v-model.trim="form.username" :disabled="editing" placeholder="已注册的前台账号" maxlength="50">
+          <input v-model.trim="form.username" :disabled="editing" placeholder="已注册的终端账号" maxlength="50">
         </label>
         <label>
-          <span>道号</span>
+          <span>编号</span>
           <input v-model.trim="form.nickname" placeholder="展示昵称" maxlength="20">
         </label>
         <div class="form-row">
@@ -137,7 +137,7 @@
         </div>
         <label>
           <span>道语</span>
-          <textarea v-model.trim="form.bio" rows="3" maxlength="100" placeholder="一句话签名"></textarea>
+          <textarea v-model.trim="form.bio" rows="3" maxlength="100" placeholder="一句话备注"></textarea>
         </label>
 
         <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
@@ -160,11 +160,12 @@ import {
 } from '../api/admin'
 
 const props = defineProps({
-  adminName: { type: String, default: '宗门执事' }
+  adminName: { type: String, default: '收容局管理员' }
 })
 const emit = defineEmits(['back', 'logout'])
 const { showToast } = useToast()
 
+// 堂口取值必须与后端 AdminService/ProfileService 的 HALLS 白名单一致，否则保存会报错
 const HALLS = ['主殿', '血煞堂', '幽冥堂', '千机堂', '执法堂', '炼丹堂']
 
 /** 头像字段为图片链接时按图片渲染 */
@@ -287,10 +288,10 @@ async function save() {
     }
     if (editing.value) {
       await updateAdminProfile(form.username, payload)
-      showToast('洞府档案已更新')
+      showToast('调查员档案已更新')
     } else {
       await createAdminProfile({ username: form.username, ...payload })
-      showToast('洞府档案已创建')
+      showToast('调查员档案已创建')
     }
     dialog.value = false
     load()
@@ -303,7 +304,7 @@ async function save() {
 }
 
 async function remove(row) {
-  if (!window.confirm(`确定删除 ${row.username} 的洞府档案吗？\n（不会删除前台账号，下次进洞府会自动重建默认档案）`)) return
+  if (!window.confirm(`确定删除 ${row.username} 的调查员档案吗？\n（不会删除终端账号，下次进洞府会自动重建默认档案）`)) return
   try {
     await deleteAdminProfile(row.username)
     showToast('档案已删除')

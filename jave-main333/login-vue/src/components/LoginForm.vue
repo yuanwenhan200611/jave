@@ -1,13 +1,13 @@
 <template>
   <main class="form-side">
     <div class="form-head">
-      <h2>登临天魔门</h2>
-      <p>静候道友，共证魔道</p>
+      <h2>接入收容局</h2>
+      <p>诡异复苏之世，唯有规则能保命</p>
     </div>
 
     <form novalidate :aria-busy="loading" @submit.prevent="handleSubmit">
       <div class="field" :class="{ error: errors.username }">
-        <label for="username">道号 / 法名</label>
+        <label for="username">调查员编号</label>
         <div class="input-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -18,7 +18,7 @@
             ref="usernameInput"
             v-model.trim="form.username"
             type="text"
-            placeholder="请输入道号或法名"
+            placeholder="请输入调查员编号"
             autocomplete="username"
             :aria-invalid="errors.username"
             aria-describedby="username-tip"
@@ -29,7 +29,7 @@
       </div>
 
       <div class="field" :class="{ error: errors.password }">
-        <label for="password">护身秘咒</label>
+        <label for="password">接入密钥</label>
         <div class="input-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" />
@@ -39,7 +39,7 @@
             id="password"
             v-model="form.password"
             :type="showPassword ? 'text' : 'password'"
-            placeholder="请输入护身秘咒"
+            placeholder="请输入接入密钥"
             autocomplete="current-password"
             :aria-invalid="errors.password"
             aria-describedby="password-tip"
@@ -68,24 +68,24 @@
       </div>
 
       <div v-if="showForgot" class="forgot-panel" role="note">
-        <p>此间暂未开放秘咒重置。若遗忘秘咒，可先用试炼道号 <b>admin / test</b>（秘咒 <b>123456</b>）登临；自设道号需联系宗门执事重置。</p>
+        <p>收容局暂不开放密钥重置。若遗忘密钥，可先用试炼编号 <b>admin / test</b>（密钥 <b>123456</b>）接入；自设编号需联系收容局执事重置。</p>
         <button type="button" @click="showForgot = false">知道了</button>
       </div>
 
       <div class="row-between">
-        <label class="remember" title="记住道号，下次打开自动填入">
-          <input id="remember" v-model="form.remember" type="checkbox"> 刻入魂印
+        <label class="remember" title="记住编号，下次打开自动填入">
+          <input id="remember" v-model="form.remember" type="checkbox"> 记住编号
         </label>
-        <a href="#" class="forgot" @click.prevent="showForgot = !showForgot">{{ showForgot ? '收起提示' : '秘咒失传？' }}</a>
+        <a href="#" class="forgot" @click.prevent="showForgot = !showForgot">{{ showForgot ? '收起提示' : '密钥遗失？' }}</a>
       </div>
 
       <button type="submit" class="btn" :class="{ loading }" :disabled="loading">
         <span v-if="loading" class="spinner" aria-hidden="true"></span>
-        {{ loading ? '登临中…' : '登 临' }}
+        {{ loading ? '接入中…' : '接 入' }}
       </button>
     </form>
 
-    <p class="signup">尚无名号？<a href="#" @click.prevent="emit('signup')">即刻入宗</a></p>
+    <p class="signup">尚无编号？<a href="#" @click.prevent="emit('signup')">申请入职</a></p>
   </main>
 </template>
 
@@ -94,7 +94,7 @@ import { reactive, ref, onMounted } from 'vue'
 import { useToast } from '../composables/useToast'
 import { login } from '../api/auth'
 
-// 只记住道号，不存密码；后端目前不消费 remember 字段，持久化逻辑放在前端
+// 只记住调查员编号，不存密钥；后端目前不消费 remember 字段，持久化逻辑放在前端
 const REMEMBER_KEY = 'jiyou_remembered_username'
 
 const props = defineProps({
@@ -120,8 +120,8 @@ const errors = reactive({
   password: false
 })
 
-const usernameTip = ref('请输入道号或法名')
-const passwordTip = ref('秘咒不能少于 6 位')
+const usernameTip = ref('请输入调查员编号')
+const passwordTip = ref('密钥不能少于 6 位')
 const serverError = ref('')
 const showForgot = ref(false)
 const usernameInput = ref(null)
@@ -139,10 +139,10 @@ function clearError(key) {
 
 function validate() {
   errors.username = !form.username
-  usernameTip.value = errors.username ? '请输入道号或法名' : ''
+  usernameTip.value = errors.username ? '请输入调查员编号' : ''
 
   errors.password = form.password.length < 6
-  passwordTip.value = errors.password ? '秘咒不能少于 6 位' : ''
+  passwordTip.value = errors.password ? '密钥不能少于 6 位' : ''
 
   return !errors.username && !errors.password
 }
@@ -162,10 +162,10 @@ async function handleSubmit() {
     if (form.remember) localStorage.setItem(REMEMBER_KEY, form.username)
     else localStorage.removeItem(REMEMBER_KEY)
 
-    showToast(`登临成功，恭迎 ${res.username} 道友`)
+    showToast(`接入成功，欢迎调查员 ${res.username}`)
     emit('success', res)
   } catch (err) {
-    const message = err.message || '登临失败，请稍后重试'
+    const message = err.message || '接入失败，请稍后重试'
     // 行内提示 + toast 双保险：toast 一闪而过，错误原因留在表单里
     serverError.value = message
     showToast(message)
@@ -328,7 +328,7 @@ form {
   flex-shrink: 0;
 }
 
-/* 「秘咒失传」展开说明：没有重置接口时，把可用出路讲清楚 */
+/* 「密钥遗失」展开说明：没有重置接口时，把可用出路讲清楚 */
 .forgot-panel {
   margin: -4px 0 14px;
   padding: 12px 14px;

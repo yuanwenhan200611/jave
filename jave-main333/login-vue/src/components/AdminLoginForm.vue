@@ -9,13 +9,13 @@
             <path d="M20 42V31h8v11" opacity=".45" />
           </svg>
         </div>
-        <h1>执事台</h1>
-        <p>天魔门 · 后台管理登录</p>
+        <h1>档案管理台</h1>
+        <p>诡秘收容局 · 档案管理登录</p>
       </div>
 
       <form novalidate :aria-busy="loading" @submit.prevent="handleSubmit">
         <div class="field" :class="{ error: errors.username }">
-          <label for="admin-username">执事账号</label>
+          <label for="admin-username">管理员账号</label>
           <div class="input-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -26,18 +26,18 @@
               ref="usernameInput"
               v-model.trim="form.username"
               type="text"
-              placeholder="请输入执事账号"
+              placeholder="请输入管理员账号"
               autocomplete="username"
               :aria-invalid="errors.username"
               aria-describedby="admin-username-tip"
               @input="clearError('username')"
             >
           </div>
-          <div id="admin-username-tip" class="err-tip">请输入执事账号</div>
+          <div id="admin-username-tip" class="err-tip">请输入管理员账号</div>
         </div>
 
         <div class="field" :class="{ error: errors.password }">
-          <label for="admin-password">执事秘咒</label>
+          <label for="admin-password">管理密钥</label>
           <div class="input-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="11" width="18" height="11" rx="2" />
@@ -47,7 +47,7 @@
               id="admin-password"
               v-model="form.password"
               :type="showPassword ? 'text' : 'password'"
-              placeholder="请输入执事秘咒"
+              placeholder="请输入管理密钥"
               autocomplete="current-password"
               :aria-invalid="errors.password"
               aria-describedby="admin-password-tip"
@@ -64,7 +64,7 @@
               </svg>
             </button>
           </div>
-          <div id="admin-password-tip" class="err-tip">请输入执事秘咒</div>
+          <div id="admin-password-tip" class="err-tip">请输入管理密钥</div>
         </div>
 
         <div v-if="serverError" class="server-error" role="alert">
@@ -77,12 +77,12 @@
 
         <button type="submit" class="btn" :class="{ loading }" :disabled="loading">
           <span v-if="loading" class="spinner" aria-hidden="true"></span>
-          {{ loading ? '核验中…' : '执事登台' }}
+          {{ loading ? '核验中…' : '登 录' }}
         </button>
       </form>
 
-      <p class="demo-note">初始执事账号 <b>admin</b> / <b>123456</b></p>
-      <p class="back"><a href="#" @click.prevent="emit('back')">← 返回宗门</a></p>
+      <p class="demo-note">初始管理员账号 <b>admin</b> / <b>123456</b></p>
+      <p class="back"><a href="#" @click.prevent="emit('back')">← 返回终端</a></p>
     </section>
   </main>
 </template>
@@ -124,7 +124,7 @@ async function handleSubmit() {
     setAdminToken(res.token)
     emit('success', res)
   } catch (err) {
-    serverError.value = err.message || '后台登录失败'
+    serverError.value = err.message || '登录失败'
     showToast(serverError.value)
   } finally {
     loading.value = false

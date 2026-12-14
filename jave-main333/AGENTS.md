@@ -193,3 +193,61 @@ jave-main/
   视觉氛围（2026-11-27 加强）：BrandPanel 有幽火浮尘（`.brand-motes`）、印章呼吸光环（`.seal-halo`）、
   内描边和竖排门匾小字；LoginForm/RegisterForm 标题下有渐变细线，表单侧有淡墨「幽」字；
   App.vue 登录卡片顶边有缓慢扫过的幽光。所有动效都带 `prefers-reduced-motion` 降级。
+
+---
+
+## 【2026-12-14 重大改造】已切换为《诡异复苏》收容局主题（6 大主页）
+
+> 原「寂幽门/天魔门」修仙宗门模板已整体改造为小说《诡异复苏》风格的**诡秘收容局调查终端**。
+> 登录认证体系（user 表 /api/login /api/register）**保持不变**，演示账号仍是 admin / test，密码 123456。
+> 旧的宗门页面组件（HomePage/SecretPage/SkillPage/CultivationPage/QuestPage/MarketPage/RankPage/ForumPage/ProfilePage）
+> 已不再被 App.vue 引用，成为死代码（保留未删，别误以为是主流程）。
+
+### 前端（login-vue/src）
+- **App.vue**：view 状态机改为 6 大主页 `search | mission | relic | archive | base | status`，登录后默认进 `search`；SECT_VIEWS 同步为这 6 个 key。
+- **6 个新页面组件**：`SearchPage.vue`(检索) / `MissionPage.vue`(委托) / `RelicPage.vue`(诡物) / `ArchivePage.vue`(档案) / `BasePage.vue`(据点) / `StatePage.vue`(状态)。全部 import SectNav.vue。
+- **SectNav.vue**：导航改为 6 项 + 品牌名「诡异复苏」；头像点击进 status；保留 provide('openAdmin') 后台入口。
+- **api/gx.js**：6 大模块接口封装，统一 /api/gx/**。
+- **主题**：`styles/global.css`（幽青/血红冷色调变量）、`styles/gx.css`（6 页共享卡片/徽章/按钮/弹层样式，main.js 引入）、BrandPanel/LoginForm/RegisterForm/AdminLoginForm/AdminPage 文案改为收容局调性。
+- **背景**：App.vue 用 `filter: hue-rotate(150deg)` 把 bg-main.jpg 调成冷青色。
+- 状态页「画面失真」设置会给 body 挂 `.fx-distortion`（global.css 里的 gx-glitch 动画）。
+
+### 后端（springBootTest）
+- 新代码：`entity/Gx*.java`(10 个) + `mapper/Gx*Mapper.java`(10 个，@Mapper) + `service/GxService.java`(业务中枢) + `controller/GxController.java`(/api/gx/**)。
+- GxService 有 `ensureStatus()`：新用户首次访问任意页会自动建 gx_status 默认档案（无需手动初始化）。
+- 玩法闭环：接委托→得诡币+侵蚀；完成写结局(收容成功/撤离/沦陷)；购买扣诡币入仓；休息/药剂降侵蚀(不根除，最低 3)；驾驭高增速诡物增侵蚀；侵蚀进度实时折算 bodyState。
+
+### 数据库（sql/gx_db.sql）—— start.bat 已自动执行
+- 10 张 `gx_` 表：codex(档案) / commission(委托) / user_commission(委托记录) / relic(诡物) / supply(物资目录) / inventory(仓库) / facility(设施) / status(状态) / record(个人记录) / search_history(搜索历史)。
+- **脚本自带 CREATE DATABASE + USE login_db**（别删，否则 No database selected）。
+- 幂等（CREATE IF NOT EXISTS + INSERT ... WHERE NOT EXISTS），种子：13 档案 / 5 委托 / 5 物资 / 4 诡物 等。
+- 前端代理 /api→192.168.68.32:8081，与旧模块一致。
+
+### 验证记录（2026-12-14）
+- 后端 `mvnw.cmd -o -q -DskipTests compile` 通过；6 模块全部 GET/POST 接口实测 200，业务校验生效。
+- 前端 `npm run build` 通过（45 modules）。MySQL 执行 gx_db.sql 无报错、数据齐全。
+
+
+## 【2026-12-14 视觉重做】当前主题 = 驭诡局内部系统 / 官方档案风
+
+> 上一节的《诡异复苏》6 大主页功能不变；本节是**纯前端视觉二次改造**。
+> 基调：低饱和暗调 / 极简冷峻 / 官方档案风，冷静压抑，与鬼域惊悚形成反差。
+> 全部无衬线、细线、少图标、慢而克制的动效、无辉光大圆角、无恐怖贴图。
+
+### 关键实现（改主题时务必遵守）
+- `styles/global.css`：统一色彩变量（深灰底 #17191c / 冷白字 #d6dce0 / 暗红警示 #8f3540 /
+  冷蓝 #5b8496 / 纸褐档案 #26241f / 等级色 D浅绿-C黄-B橙-A深红-S暗血红，全低饱和）。
+  body 已是系统无衬线字体。**不要再引入楷体/衬线做全局字体**（仅手写笔记例外）。
+- **失真效果机制**：只有 `body.fx-distortion` + `body[data-erosion="high"]` 同时成立才触发，
+  9s 缓慢 blur/边缘扭曲（不闪不抖）；低侵蚀完全静止。由 App.vue 的 `provide('syncErosion', (level, enabled)=>{})`
+  统一驱动，StatePage 加载/保存设置时调用；level 阈值：>=70=high, >=45=mid, 否则 low。
+  App.vue 另有 refreshErosion()：watch 进入任一 SECT_VIEWS 时拉 gxStatus 全局同步侵蚀档位与失真开关，
+  使接取/完成委托拉高侵蚀后切页即生效（不只在状态页）。登录/后台视图 watch 会移除 fx-distortion 与
+  data-erosion。含 prefers-reduced-motion 降级。
+- `styles/gx.css`：共享组件细线/3px 圆角/半透明底板/无光晕；`.gx-fold` 为通用折叠区。
+- 各页模板已去 emoji 图标改用文字；`.gx-handwriting`（楷体）仅用于个人线索笔记。
+- App.vue 已**删除全屏背景图** `<img src=bg-main.jpg>`，改纯深灰 `.app-bg`（旧图成闲置资源，别误以为还在用）。
+
+### 验证记录
+- `npm run build` 通过（44 modules）；浏览器逐页截图确认 7 页渲染正确；
+  低侵蚀(18%)实测 data-erosion=low 且未挂 fx-distortion（页面不抖动）。
