@@ -2,7 +2,7 @@
   <!-- 极简纯深灰底：驭诡局内部系统界面，无贴图、无光晕 -->
   <div class="app-bg" aria-hidden="true"></div>
 
-  <div class="wrap" :class="{ 'is-auth': isAuthView, 'is-home': isSectView, 'is-admin': isAdminView }">
+  <div class="wrap" :class="{ 'is-auth': isAuthView, 'is-home': isSectView, 'is-admin': isAdminView, 'is-domain': isDomainView }">
     <BrandPanel v-if="showBrand" />
 
     <LoginForm
@@ -69,10 +69,25 @@
     />
 
     <StatePage
-      v-else
+      v-else-if="view === 'status'"
       :username="currentUser"
       @nav="goSect"
       @logout="handleLogout"
+    />
+
+    <SettingsPage
+      v-else-if="view === 'settings'"
+      :username="currentUser"
+      @nav="goSect"
+      @logout="handleLogout"
+    />
+
+    <!-- 鬼域副本：图形化场景探索（全屏沉浸，非底部导航页） -->
+    <DomainPage
+      v-else-if="view === 'domain'"
+      :username="currentUser"
+      :instance-id="activeInstanceId"
+      @back="backFromDomain"
     />
   </div>
 
@@ -92,31 +107,39 @@ import RelicPage from './components/RelicPage.vue'
 import ArchivePage from './components/ArchivePage.vue'
 import BasePage from './components/BasePage.vue'
 import StatePage from './components/StatePage.vue'
+import SettingsPage from './components/SettingsPage.vue'
+import DomainPage from './components/DomainPage.vue'
 import ToastMessage from './components/ToastMessage.vue'
 import { useToast } from './composables/useToast'
 import { gxStatus } from './api/gx'
 
 const { showToast } = useToast()
 
-// 视图状态机：'login' | 'register' | 'adminLogin' | 'admin' | 'search' | 'mission' | 'relic' | 'archive' | 'base' | 'status'
-// 六大主页沿用 view 状态机切换（未引入 vue-router）
+// 视图状态机：'login' | 'register' | 'adminLogin' | 'admin' | 'search' | 'mission' | 'relic' | 'archive' | 'base' | 'status' | 'settings'
+// 主页面沿用 view 状态机切换（未引入 vue-router）
 const view = ref('login')
 // 「记住编号」只记住用户名：下次打开登录页自动回填，但不自动登录
 const lastUsername = ref(localStorage.getItem('jiyou_remembered_username') || '')
 const currentUser = ref('')
 const adminName = ref('')
+// 当前鬼域副本实例 id（由委托页「进入鬼域」带入）
+const activeInstanceId = ref(null)
 
 /** 登录后的主页面共用全宽面板样式 */
-const SECT_VIEWS = ['search', 'mission', 'relic', 'archive', 'base', 'status']
+const SECT_VIEWS = ['search', 'mission', 'relic', 'archive', 'base', 'status', 'settings']
 const isSectView = computed(() => SECT_VIEWS.includes(view.value))
+// 鬼域副本同样全宽、无品牌栏
+const isDomainView = computed(() => view.value === 'domain')
 // 后台自己有完整布局：不展示品牌栏，也不套登录卡片
 const isAdminView = computed(() => view.value === 'adminLogin' || view.value === 'admin')
 // 登录 / 注册：朴素暗黑风格的认证卡片
 const isAuthView = computed(() => view.value === 'login' || view.value === 'register')
-const showBrand = computed(() => !isSectView.value && !isAdminView.value)
+const showBrand = computed(() => !isSectView.value && !isAdminView.value && !isDomainView.value)
 
 // 导航栏的后台入口：通过 provide 下发，避免每个页面都转发一层事件
 provide('openAdmin', () => { view.value = 'adminLogin' })
+// 进入鬼域入口：委托页调用，携带副本实例 id
+provide('enterDomain', enterDomain)
 
 function handleSuccess(res) {
   currentUser.value = res.username
@@ -147,6 +170,19 @@ function goSect(key) {
   view.value = SECT_VIEWS.includes(key) ? key : 'search'
 }
 
+/** 从委托页进入鬼域副本 */
+function enterDomain(instanceId) {
+  activeInstanceId.value = instanceId
+  view.value = 'domain'
+}
+
+/** 离开副本：回到委托页并同步侵蚀档位 */
+function backFromDomain() {
+  activeInstanceId.value = null
+  view.value = 'mission'
+  refreshErosion()
+}
+
 /** 侵蚀档位：>=70 高 / >=45 中 / 其余低 */
 function erosionLevel(v) { return v >= 70 ? 'high' : v >= 45 ? 'mid' : 'low' }
 
@@ -172,7 +208,7 @@ watch(() => view.value, (v) => {
   if (v === 'login' || v === 'register' || v === 'adminLogin' || v === 'admin') {
     document.body.classList.remove('fx-distortion')
     document.body.removeAttribute('data-erosion')
-  } else if (SECT_VIEWS.includes(v)) {
+  } else if (SECT_VIEWS.includes(v) || v === 'domain') {
     refreshErosion()
   }
 })
@@ -230,6 +266,16 @@ function handleLogout() {
 .wrap.is-admin {
   display: block;
   max-width: 1280px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+/* 鬼域副本：独占全屏宽度 */
+.wrap.is-domain {
+  display: block;
+  max-width: 100%;
   background: transparent;
   border: none;
   border-radius: 0;

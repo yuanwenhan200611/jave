@@ -27,6 +27,10 @@ public class GxStatus {
     private Integer sound;
     /** 画面失真设置 */
     private Integer distortion;
+    /** 上次有效据点休息时间，用于 10 分钟冷却 */
+    private LocalDateTime lastRestTime;
+    /** 全域污染等级：收容失败永久提高，世界难度递增 */
+    private Integer worldLevel;
     /** 更新时间 */
     private LocalDateTime updateTime;
 }

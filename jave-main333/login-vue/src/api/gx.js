@@ -122,3 +122,38 @@ export function gxUpdateNote(username, note) {
 export function gxUpdateSettings(username, sound, distortion) {
   return request('/api/gx/status/settings', { method: 'POST', body: { username, sound, distortion } })
 }
+
+// ==================== 副本引擎（鬼域探索）====================
+export function gxDomainEnter(username, commissionId) {
+  return request('/api/gx/domain/enter', { method: 'POST', body: { username, commissionId } })
+}
+export function gxDomainView(username, instanceId) {
+  return request(`/api/gx/domain/view?username=${encodeURIComponent(username)}&instanceId=${instanceId}`)
+}
+export function gxDomainMove(username, instanceId, toScene) {
+  return request('/api/gx/domain/move', { method: 'POST', body: { username, instanceId, toScene } })
+}
+export function gxDomainSearch(username, instanceId) {
+  return request('/api/gx/domain/search', { method: 'POST', body: { username, instanceId } })
+}
+export function gxDomainDeduce(username, instanceId, choice) {
+  return request('/api/gx/domain/deduce', { method: 'POST', body: { username, instanceId, choice } })
+}
+export function gxDomainRewind(username, instanceId) {
+  return request('/api/gx/domain/rewind', { method: 'POST', body: { username, instanceId } })
+}
+export function gxDomainTrade(username, instanceId) {
+  return request('/api/gx/domain/trade', { method: 'POST', body: { username, instanceId } })
+}
+export function gxDomainContain(username, instanceId) {
+  return request('/api/gx/domain/contain', { method: 'POST', body: { username, instanceId } })
+}
+export function gxDomainEvacuate(username, instanceId) {
+  return request('/api/gx/domain/evacuate', { method: 'POST', body: { username, instanceId } })
+}
+export function gxDomainSurrender(username, instanceId) {
+  return request('/api/gx/domain/surrender', { method: 'POST', body: { username, instanceId } })
+}
+export function gxDomainHistory(username) {
+  return request(`/api/gx/domain/history?username=${encodeURIComponent(username)}`)
+}

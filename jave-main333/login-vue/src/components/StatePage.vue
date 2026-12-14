@@ -26,12 +26,22 @@
       </div>
     </section>
 
+    <section class="erosion-rules">
+      <div><span>侵蚀来源</span><b>鬼域 · 诡物 · 灵异力量</b></div>
+      <div><span>压制方式</span><b>药剂 / 休整 · 70% 后休息无效</b></div>
+      <div><span>保命手段</span><b>意识锚点 · 唯一回溯</b></div>
+      <div class="ghost-rule"><span>满值结局</span><b>100% 直接鬼化 · 本局终结</b></div>
+    </section>
+    <p v-if="(status.erosion ?? 0) >= 90" class="critical-warning">鬼化临界：立即停止动用灵异力量，保留意识锚点，等待回溯或撤离窗口。</p>
+
     <!-- 信息栏：对齐排列 -->
     <section class="info-list">
       <div class="info-row"><span class="info-label">当前身体状态</span><b>{{ status.bodyState || '清醒' }}</b></div>
       <div class="info-row"><span class="info-label">驾驭诡物数量</span><b>{{ data.activeRelics ?? 0 }}</b></div>
       <div class="info-row"><span class="info-label">意识锚点剩余</span><b><i class="diamond"></i>{{ status.anchors ?? 0 }}</b></div>
       <div class="info-row"><span class="info-label">诡币余额</span><b>{{ status.coins ?? 0 }}</b></div>
+      <div class="info-row"><span class="info-label">灵异平衡</span><b>{{ balance.state || '稳定' }} <small class="info-sub">+{{ balance.growthPerTurn || 0 }}%/回合</small></b></div>
+      <div class="info-row"><span class="info-label">全域污染等级</span><b :class="{ 'pollution-high': (status.worldLevel || 1) > 1 }">Lv.{{ status.worldLevel || 1 }}</b></div>
     </section>
 
     <div class="gx-cols">
@@ -118,7 +128,7 @@
 import { computed, inject, onMounted, reactive, ref } from 'vue'
 import SectNav from './SectNav.vue'
 import { useToast } from '../composables/useToast'
-import { gxStatus, gxUpdateNote, gxUpdateSettings } from '../api/gx'
+import { gxStatus, gxUpdateNote, gxUpdateSettings, gxRelics } from '../api/gx'
 
 const props = defineProps({ username: { type: String, required: true } })
 const emit = defineEmits(['nav', 'logout'])
@@ -127,6 +137,7 @@ const syncErosion = inject('syncErosion', () => {})
 
 const data = ref({ status: {}, activeRelics: 0, journey: [], actions: [], crises: [], actionStat: {} })
 const status = computed(() => data.value.status || {})
+const balance = ref({})
 const note = ref('')
 const savingNote = ref(false)
 const showSettings = ref(false)
@@ -147,6 +158,7 @@ function fmtTime(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '' }
 async function load() {
   try {
     data.value = await gxStatus(props.username, 20)
+    try { balance.value = (await gxRelics(props.username)).balance || {} } catch { balance.value = {} }
     note.value = status.value.note || ''
     settings.sound = status.value.sound ?? 1
     settings.distortion = status.value.distortion ?? 1
@@ -202,6 +214,14 @@ onMounted(load)
 .state-深度侵蚀, .state-鬼化临界 { color: var(--blood-soft); }
 .state-严重鬼化 { color: #b25c66; }
 .erosion-note { font-size: 11px; color: var(--text-dim); }
+.erosion-rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 940px; margin: 0 auto 18px; }
+.erosion-rules > div { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border: 1px solid var(--border); background: rgba(255,255,255,.018); }
+.erosion-rules span { color: var(--text-dim); font-size: 10px; letter-spacing: 1px; }
+.erosion-rules b { color: var(--text-soft); font-size: 11px; line-height: 1.6; font-weight: 500; }
+.erosion-rules .ghost-rule { border-color: rgba(143,53,64,.45); }
+.erosion-rules .ghost-rule b { color: var(--blood-soft); }
+.critical-warning { max-width: 940px; margin: 0 auto 18px; padding: 10px 13px; border-left: 2px solid var(--blood); background: rgba(143,53,64,.08); color: var(--blood-soft); font-size: 11px; line-height: 1.7; }
+@media (max-width: 780px) { .erosion-rules { grid-template-columns: 1fr 1fr; } }
 
 /* 信息栏：对齐 */
 .info-list { max-width: 520px; margin: 0 auto 30px; border-top: 1px solid var(--border); }
@@ -209,6 +229,8 @@ onMounted(load)
 .info-label { font-size: 12px; color: var(--text-dim); }
 .info-row b { font-size: 13px; color: var(--text); font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
 .diamond { display: inline-block; width: 8px; height: 8px; border: 1px solid var(--cool); transform: rotate(45deg); }
+.info-sub { font-size: 10px; color: var(--text-dim); font-weight: 400; }
+.pollution-high { color: var(--blood-soft); }
 
 /* 统计：文字对齐 */
 .stat-list { display: flex; flex-direction: column; }

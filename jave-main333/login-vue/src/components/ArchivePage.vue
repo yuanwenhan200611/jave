@@ -12,6 +12,11 @@
       </div>
     </header>
 
+    <div class="source-notice">
+      <b>档案可信度警示</b>
+      <span>官方卷宗可能存在错误记录；个人笔记来自亲历判断。任何单一来源都不应被完全信任，请交叉核对。</span>
+    </div>
+
     <!-- 三分栏：简约标签 -->
     <div class="archive-tabs">
       <button
@@ -46,6 +51,7 @@
               <h3>{{ item.title }}</h3>
               <div class="archive-badges">
                 <span class="gx-badge gx-risk" :class="'gx-risk-' + item.riskLevel">{{ item.riskLevel }}</span>
+                <span class="gx-badge" :class="isPersonal(item) ? 'source-personal' : 'source-official'">{{ isPersonal(item) ? '个人记录' : '官方归档' }}</span>
                 <span class="gx-badge gx-tag-plain">{{ item.code }}</span>
               </div>
             </div>
@@ -76,6 +82,7 @@
           <span class="gx-badge gx-risk" :class="'gx-risk-' + detail.riskLevel">危险 {{ detail.riskLevel }}</span>
           <span class="gx-badge gx-tag-plain">{{ detail.code }}</span>
           <span class="gx-badge gx-tag">{{ detail.category }}</span>
+          <span class="gx-badge" :class="isPersonal(detail) ? 'source-personal' : 'source-official'">{{ isPersonal(detail) ? '个人记录 · 待交叉验证' : '官方归档 · 仍须核对' }}</span>
           <span v-if="detail.owner === username" class="gx-badge gx-tag">我的笔记</span>
         </div>
         <p style="margin:14px 0;color:var(--text-soft)">{{ detail.summary }}</p>
@@ -146,6 +153,7 @@ const newForm = reactive({ title: '', content: '', tags: '', riskLevel: 'D' })
 const currentTabLabel = computed(() => tabs.find(t => t.key === activeTab.value)?.label || '档案')
 
 function tagList(tags) { return tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [] }
+function isPersonal(item) { return !!item && item.owner === props.username && item.category === '笔记' }
 
 async function load() {
   loading.value = true
@@ -213,6 +221,12 @@ onMounted(load)
 .archive-page .gx-panel-title, .archive-page h3 { color: var(--paper-text); }
 .archive-page .gx-badge.gx-tag-plain { border-color: var(--paper-line); color: #a9a293; }
 .archive-page .gx-input, .archive-page .gx-textarea, .archive-page .gx-select { background: rgba(20,19,16,.55); border-color: var(--paper-line); color: var(--paper-text); }
+
+.source-notice { display: flex; gap: 12px; align-items: center; margin: 14px 0 0; padding: 10px 13px; border: 1px solid rgba(143,53,64,.35); border-left: 2px solid var(--blood); background: rgba(143,53,64,.06); font-size: 11px; line-height: 1.7; }
+.source-notice b { flex-shrink: 0; color: var(--blood-soft); font-weight: 500; letter-spacing: 1px; }
+.source-notice span { color: var(--text-dim); }
+.source-official { color: var(--cool-soft); border-color: rgba(91,132,150,.4); background: rgba(91,132,150,.06); }
+.source-personal { color: var(--risk-c); border-color: rgba(182,162,94,.4); background: rgba(182,162,94,.06); }
 
 /* 简约分栏标签 */
 .archive-tabs { display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--paper-line); }

@@ -9,29 +9,57 @@
       </div>
     </header>
 
-    <!-- 冲突预警：暗红细线，不闪烁 -->
-    <div v-if="data.conflict" class="conflict-alert">
-      多诡冲突预警：当前存在多件驾驭诡物或高危共振，侵蚀增速显著提升，请封存多余诡物。
-    </div>
+    <!-- 获取途径：说明诡物并非凭空获得 -->
+    <section class="gx-panel acquisition-panel">
+      <div class="gx-panel-title">诡物获取途径 <span class="gx-sub">力量必有来源，也必有代价</span></div>
+      <div class="acquisition-grid">
+        <div><b>鬼域拾取</b><span>发现并回收封印诡器</span></div>
+        <div><b>破译制衡</b><span>在规则窗口期内完成驾驭</span></div>
+        <div><b>积分兑换</b><span>兑换官方登记收容物</span></div>
+        <div><b>旧收容点</b><span>探索废弃设施遗留诡物</span></div>
+        <div><b>危险交易</b><span>与有意识诡异交换</span></div>
+      </div>
+    </section>
+
+    <!-- 灵异平衡面板：多诡互相制衡 -->
+    <section class="gx-panel balance-panel" :class="'bal-' + balance.state">
+      <div class="gx-panel-title">灵异平衡 <span class="gx-sub">多诡互相制衡可延缓鬼化，属性冲突则侵蚀爆发</span></div>
+      <div class="balance-row">
+        <div class="balance-state">
+          <span class="balance-caption">当前平衡</span>
+          <b :class="'bal-' + balance.state">{{ balance.state }}</b>
+        </div>
+        <div class="balance-metrics">
+          <span>驾驭数量 <b>{{ balance.activeCount || 0 }} / {{ data.maxActive || 3 }}</b></span>
+          <span>制衡对 <b class="pos">{{ balance.restrainPairs || 0 }}</b></span>
+          <span>冲突对 <b class="neg">{{ balance.conflictPairs || 0 }}</b></span>
+          <span>每回合侵蚀 <b :class="(balance.growthPerTurn||0) >= 5 ? 'neg' : ''">+{{ balance.growthPerTurn || 0 }}%</b></span>
+        </div>
+      </div>
+      <p v-if="data.conflict" class="balance-warn">平衡濒临崩坏：侵蚀增速显著提升，请封存属性冲突的诡物。</p>
+      <p v-else-if="balance.restrainPairs > 0" class="balance-good">制衡生效：诡物间互相牵制，侵蚀增速被压低。</p>
+    </section>
 
     <!-- 驾驭中 -->
     <section class="gx-panel">
-      <div class="gx-panel-title">驾驭中 <span class="gx-sub">同时最多驾驭 1 件</span></div>
+      <div class="gx-panel-title">驾驭中 <span class="gx-sub">同时最多驾驭 {{ data.maxActive || 3 }} 件</span></div>
       <p v-if="!data.active?.length" class="gx-empty">当前未驾驭任何诡物</p>
       <div v-else class="gx-grid">
         <div v-for="r in data.active" :key="r.id" class="gx-card relic-card" :class="['er-line-' + r.erosionRate]">
           <div class="relic-head">
             <h3>{{ r.name }}</h3>
+            <span v-if="r.element" class="element-badge">{{ r.element }}</span>
             <span class="balance-badge" :class="'bal-' + r.balance">{{ r.balance }}</span>
           </div>
           <p class="relic-ability">{{ r.ability || '未知' }}</p>
           <div class="relic-metrics">
             <span>侵蚀增速 <b :class="'rate-' + r.erosionRate">{{ r.erosionRate }}</b></span>
-            <span>灵异平衡 <b>{{ r.balance }}</b></span>
+            <span>平衡适配 <b>{{ r.balance }}</b></span>
           </div>
+          <p class="relic-taboo"><span>禁忌</span>{{ r.rules || '规则尚未完全破译，请谨慎使用。' }}</p>
           <div class="relic-actions">
             <button type="button" class="gx-btn gx-btn-sm" @click="openRules(r)">规则详情</button>
-            <button type="button" class="gx-btn gx-btn-sm" @click="doStore(r, '封存')">临时封存</button>
+            <button type="button" class="gx-btn gx-btn-sm" @click="doStore(r, '封存')">解除驾驭</button>
             <button type="button" class="gx-btn gx-btn-sm" @click="doStore(r, '仓库')">存入仓库</button>
           </div>
         </div>
@@ -50,12 +78,15 @@
         <div v-for="r in data.warehouse" :key="r.id" class="gx-card relic-card" :class="['er-line-' + r.erosionRate]">
           <div class="relic-head">
             <h3>{{ r.name }}</h3>
+            <span v-if="r.element" class="element-badge">{{ r.element }}</span>
             <span class="gx-badge gx-tag-plain">{{ r.state }}</span>
           </div>
           <p class="relic-ability">{{ r.ability || '未知' }}</p>
           <div class="relic-metrics">
             <span>侵蚀增速 <b :class="'rate-' + r.erosionRate">{{ r.erosionRate }}</b></span>
+            <span>平衡适配 <b>{{ r.balance }}</b></span>
           </div>
+          <p class="relic-taboo"><span>禁忌</span>{{ r.rules || '规则尚未完全破译，请谨慎使用。' }}</p>
           <div class="relic-actions">
             <button type="button" class="gx-btn gx-btn-sm" @click="openRules(r)">规则详情</button>
             <button type="button" class="gx-btn gx-btn-primary gx-btn-sm" @click="doSwitch(r)">切换驾驭</button>
@@ -72,6 +103,7 @@
         <h3>{{ ruleDetail.name }} · 规则详情</h3>
         <dl class="gx-desc">
           <dt>能力</dt><dd>{{ ruleDetail.ability }}</dd>
+          <dt>灵异属性</dt><dd>{{ ruleDetail.element || '未知' }}</dd>
           <dt>侵蚀增速</dt><dd>{{ ruleDetail.erosionRate }}</dd>
           <dt>灵异平衡</dt><dd>{{ ruleDetail.balance }}</dd>
           <dt>当前状态</dt><dd>{{ ruleDetail.state }}</dd>
@@ -93,8 +125,9 @@ const props = defineProps({ username: { type: String, required: true } })
 const emit = defineEmits(['nav', 'logout'])
 const { showToast } = useToast()
 
-const data = ref({ active: [], warehouse: [], capacity: 5, used: 0, full: false, conflict: false })
+const data = ref({ active: [], warehouse: [], capacity: 5, used: 0, full: false, conflict: false, maxActive: 3, balance: {} })
 const ruleDetail = ref(null)
+const balance = computed(() => data.value.balance || {})
 
 const capacityPct = computed(() => {
   const cap = data.value.capacity || 5
@@ -135,6 +168,24 @@ onMounted(load)
   color: var(--blood-soft); font-size: 12px; letter-spacing: .5px;
 }
 
+/* 灵异平衡面板 */
+.balance-panel { margin-top: 14px; }
+.balance-row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.balance-state { display: flex; flex-direction: column; gap: 5px; }
+.balance-caption { font-size: 10px; letter-spacing: 2px; color: var(--text-dim); }
+.balance-state b { font-size: 20px; letter-spacing: 3px; font-weight: 500; }
+.balance-state b.bal-稳定 { color: var(--success); }
+.balance-state b.bal-波动 { color: var(--risk-c); }
+.balance-state b.bal-临界 { color: var(--risk-b); }
+.balance-state b.bal-失控 { color: var(--blood-soft); }
+.balance-metrics { display: flex; gap: 20px; flex-wrap: wrap; font-size: 11px; color: var(--text-dim); }
+.balance-metrics b { color: var(--text); font-weight: 600; }
+.balance-metrics b.pos { color: var(--success); }
+.balance-metrics b.neg { color: var(--blood-soft); }
+.balance-warn { margin-top: 12px; font-size: 11px; color: var(--blood-soft); }
+.balance-good { margin-top: 12px; font-size: 11px; color: var(--success); }
+.element-badge { font-size: 10px; color: var(--cool-soft); border: 1px solid rgba(91,132,150,.4); padding: 1px 6px; border-radius: 2px; flex-shrink: 0; }
+
 /* 卡片顶部渐变线：随侵蚀增速由灰转亮红 */
 .relic-card { display: flex; flex-direction: column; padding-top: 17px; overflow: hidden; }
 .relic-card::before {
@@ -161,6 +212,15 @@ onMounted(load)
 .rate-高 { color: var(--risk-b); }
 .rate-极高 { color: var(--blood-soft); }
 .relic-actions { display: flex; gap: 7px; margin-top: 13px; flex-wrap: wrap; }
+.relic-taboo { margin-top: 10px; padding: 8px 9px; border-left: 2px solid rgba(143,53,64,.55); background: rgba(143,53,64,.055); color: var(--text-dim); font-size: 10px; line-height: 1.65; }
+.relic-taboo span { display: block; margin-bottom: 2px; color: var(--blood-soft); font-size: 10px; letter-spacing: 1px; }
+
+.acquisition-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.acquisition-grid > div { display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.018); }
+.acquisition-grid b { color: var(--text-soft); font-size: 11px; font-weight: 500; }
+.acquisition-grid span { color: var(--text-dim); font-size: 10px; line-height: 1.55; }
+@media (max-width: 900px) { .acquisition-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .acquisition-grid { grid-template-columns: 1fr; } }
 
 .capacity-bar { height: 4px; background: rgba(255,255,255,.05); border-radius: 2px; overflow: hidden; margin-bottom: 13px; }
 .capacity-fill { height: 100%; background: var(--primary); transition: width .4s ease; }

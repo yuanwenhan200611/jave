@@ -31,6 +31,8 @@ public class GxRelic {
     private String state;
     /** 冲突 0/1 */
     private Integer conflict;
+    /** 灵异属性：影/时/火/血/雾/梦（用于多诡制衡） */
+    private String element;
     /** 获得时间 */
     private LocalDateTime createTime;
 }

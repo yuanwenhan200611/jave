@@ -46,10 +46,18 @@
             type="button" class="gx-btn gx-btn-primary gx-btn-sm"
             :disabled="busyId === c.id" @click="doAccept(c)"
           >{{ busyId === c.id ? '接取中…' : '接取委托' }}</button>
-          <button
-            v-else type="button" class="gx-btn gx-btn-danger gx-btn-sm"
-            :disabled="busyId === c.id" @click="openFinish(c)"
-          >结束委托</button>
+          <template v-else>
+            <button
+              v-if="!hasInstance(c.id)"
+              type="button" class="gx-btn gx-btn-primary gx-btn-sm"
+              :disabled="busyId === c.id" @click="doEnter(c)"
+            >{{ busyId === c.id ? '进入中…' : '进入鬼域' }}</button>
+            <button
+              v-else type="button" class="gx-btn gx-btn-primary gx-btn-sm"
+              :disabled="busyId === c.id" @click="resumeDomain(c)"
+            >继续调查</button>
+            <button type="button" class="gx-btn gx-btn-danger gx-btn-sm" @click="openFinish(c)">放弃委托</button>
+          </template>
         </div>
       </div>
     </div>
@@ -114,17 +122,19 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { inject, onMounted, ref } from 'vue'
 import SectNav from './SectNav.vue'
 import { useToast } from '../composables/useToast'
 import {
   gxCommissions, gxRiskCounts, gxCommissionDetail,
-  gxAcceptCommission, gxFinishCommission, gxCommissionHistory
+  gxAcceptCommission, gxFinishCommission, gxCommissionHistory,
+  gxDomainEnter, gxDomainHistory
 } from '../api/gx'
 
 const props = defineProps({ username: { type: String, required: true } })
 const emit = defineEmits(['nav', 'logout'])
 const { showToast } = useToast()
+const enterDomain = inject('enterDomain', () => {})
 
 const risks = ['D', 'C', 'B', 'A', 'S']
 const activeRisk = ref('')
@@ -137,8 +147,11 @@ const finishTarget = ref(null)
 const busyId = ref(null)
 const loading = ref(false)
 const error = ref('')
+// 进行中的副本实例：commissionId -> instanceId
+const activeInstances = ref({})
 
 function isOngoing(id) { return ongoingIds.value.includes(id) }
+function hasInstance(id) { return !!activeInstances.value[id] }
 function fmtTime(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '' }
 
 async function loadRiskCounts() {
@@ -156,6 +169,14 @@ async function loadList() {
 async function loadHistory() {
   try { history.value = await gxCommissionHistory(props.username) } catch { history.value = [] }
 }
+async function loadInstances() {
+  try {
+    const list = await gxDomainHistory(props.username)
+    const map = {}
+    ;(list || []).filter(i => i.status === '进行中').forEach(i => { map[i.commissionId] = i.id })
+    activeInstances.value = map
+  } catch { activeInstances.value = {} }
+}
 function switchRisk(r) { activeRisk.value = r; loadList() }
 
 async function openDossier(c) {
@@ -166,8 +187,22 @@ async function doAccept(c) {
   try {
     await gxAcceptCommission(props.username, c.id)
     showToast(`已接取「${c.title}」`)
-    await Promise.all([loadList(), loadHistory()])
+    await Promise.all([loadList(), loadHistory(), loadInstances()])
   } catch (e) { showToast(e.message) } finally { busyId.value = null }
+}
+async function doEnter(c) {
+  busyId.value = c.id
+  try {
+    const res = await gxDomainEnter(props.username, c.id)
+    const id = res.instance && res.instance.id
+    showToast('已进入鬼域，谨慎探索')
+    if (id) enterDomain(id)
+  } catch (e) { showToast(e.message) } finally { busyId.value = null }
+}
+function resumeDomain(c) {
+  const id = activeInstances.value[c.id]
+  if (id) enterDomain(id)
+  else showToast('未找到进行中的副本')
 }
 function openFinish(c) { finishTarget.value = c }
 async function doFinish(outcome) {
@@ -177,11 +212,11 @@ async function doFinish(outcome) {
     const res = await gxFinishCommission(props.username, c.id, outcome)
     showToast(`结局：${outcome} · 侵蚀 ${res.erosionDelta >= 0 ? '+' : ''}${res.erosionDelta}%`)
     finishTarget.value = null
-    await Promise.all([loadList(), loadHistory()])
+    await Promise.all([loadList(), loadHistory(), loadInstances()])
   } catch (e) { showToast(e.message) } finally { busyId.value = null }
 }
 
-onMounted(() => { loadRiskCounts(); loadList(); loadHistory() })
+onMounted(() => { loadRiskCounts(); loadList(); loadHistory(); loadInstances() })
 </script>
 
 <style scoped>

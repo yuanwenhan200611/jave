@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
@@ -31,12 +32,20 @@ public class GxService {
 
     /** 仓库容量上限（诡物携带上限） */
     public static final int RELIC_CAPACITY = 5;
-    /** 同时可驾驭的诡物上限 */
-    public static final int MAX_ACTIVE_RELIC = 1;
+    /** 同时可驾驭的诡物上限：多诡互相制衡 */
+    public static final int MAX_ACTIVE_RELIC = 3;
     /** 危险等级顺序 */
     private static final List<String> RISK_ORDER = List.of("D", "C", "B", "A", "S");
     /** 档案分类 */
     private static final List<String> CODEX_CATS = List.of("诡异", "诡物", "案件", "笔记");
+    /** 休息达到该侵蚀值后无效 */
+    public static final int REST_EROSION_LIMIT = 70;
+    /** 两次有效休息的冷却时间（分钟） */
+    public static final int REST_COOLDOWN_MINUTES = 10;
+
+    /** 互相制衡的属性对（无序）：火克影 / 时制梦 / 血镇雾 */
+    private static final List<Set<String>> RESTRAIN_PAIRS = List.of(
+            Set.of("火", "影"), Set.of("时", "梦"), Set.of("血", "雾"));
 
     private final GxCodexMapper codexMapper;
     private final GxCommissionMapper commissionMapper;
@@ -376,19 +385,22 @@ public class GxService {
         List<GxRelic> active = all.stream().filter(r -> "驾驭".equals(r.getState())).collect(Collectors.toList());
         List<GxRelic> warehouse = all.stream().filter(r -> !"驾驭".equals(r.getState())).collect(Collectors.toList());
 
-        boolean conflict = active.size() > MAX_ACTIVE_RELIC
-                || active.stream().anyMatch(r -> r.getConflict() != null && r.getConflict() == 1);
+        Map<String, Object> balance = balanceOf(name);
+        String balState = (String) balance.get("state");
+        boolean danger = "失控".equals(balState) || "临界".equals(balState);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("active", active);
         data.put("warehouse", warehouse);
         data.put("capacity", RELIC_CAPACITY);
         data.put("used", warehouse.size());
         data.put("full", warehouse.size() >= RELIC_CAPACITY);
-        data.put("conflict", conflict);
+        data.put("maxActive", MAX_ACTIVE_RELIC);
+        data.put("balance", balance);
+        data.put("conflict", danger);
         return data;
     }
 
-    /** 驾驭切换：把目标设为驾驭，其余驾驭退回封存；仓库满时不可从仓库取 */
+    /** 驾驭切换：新增一件驾驭（多诡制衡），最多 MAX_ACTIVE_RELIC 件；已满时最旧的一件自动封存 */
     @Transactional
     public Map<String, Object> switchRelic(String username, Long relicId) {
         String name = requireUser(username);
@@ -396,26 +408,30 @@ public class GxService {
         if (target == null || !name.equals(target.getUsername())) throw new IllegalArgumentException("诡物不存在");
         if ("驾驭".equals(target.getState())) throw new IllegalArgumentException("此诡物已在驾驭中");
 
-        // 若来自仓库，检查容量（仓库数量不因取出变化的场景忽略；驾驭后仓库少一件）
-        // 驾驭目标：其余驾驭 -> 封存
         List<GxRelic> active = relicMapper.selectList(new LambdaQueryWrapper<GxRelic>()
-                .eq(GxRelic::getUsername, name).eq(GxRelic::getState, "驾驭"));
-        for (GxRelic r : active) {
-            r.setState("封存");
-            relicMapper.updateById(r);
+                .eq(GxRelic::getUsername, name).eq(GxRelic::getState, "驾驭")
+                .orderByAsc(GxRelic::getId));
+        int evicted = 0;
+        if (active.size() >= MAX_ACTIVE_RELIC) {
+            GxRelic oldest = active.get(0);
+            oldest.setState("封存");
+            relicMapper.updateById(oldest);
+            evicted = 1;
         }
         target.setState("驾驭");
         relicMapper.updateById(target);
 
-        // 驾驭侵蚀增速高的诡物会增加侵蚀
-        GxStatus st = requireStatus(name);
-        int add = erosionOfRate(target.getErosionRate());
-        if (add > 0) saveErosion(st, (st.getErosion() == null ? 0 : st.getErosion()) + add);
-        writeRecord(name, "行动", "切换驾驭：" + target.getName(), "侵蚀增速 " + target.getErosionRate());
+        // 驾驭后按新的灵异平衡结算一次侵蚀增速
+        Map<String, Object> bal = balanceOf(name);
+        int add = (Integer) bal.get("growthPerTurn");
+        if (add > 0) applyErosion(name, add);
+        writeRecord(name, "行动", "驾驭：" + target.getName(),
+                "平衡 " + bal.get("state") + " · 侵蚀 +" + add + (evicted > 0 ? "（最旧诡物自动封存）" : ""));
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("state", "驾驭");
         data.put("erosionAdd", add);
+        data.put("balance", bal.get("state"));
         return data;
     }
 
@@ -539,6 +555,7 @@ public class GxService {
         data.put("facilities", facilities);
         data.put("pollutionRisk", pollutionRisk);
         data.put("coins", st.getCoins());
+        data.put("rest", restState(st));
         return data;
     }
 
@@ -591,17 +608,49 @@ public class GxService {
         return data;
     }
 
-    /** 据点休息：小幅压制侵蚀（无法根除，最低保留 3） */
+    /** 休息状态：冷却由后端时间计算，前端只负责倒计时展示 */
+    private Map<String, Object> restState(GxStatus st) {
+        int cur = st.getErosion() == null ? 0 : st.getErosion();
+        LocalDateTime now = LocalDateTime.now();
+        long cooldownSeconds = 0;
+        if (st.getLastRestTime() != null) {
+            cooldownSeconds = Math.max(0, java.time.Duration.between(st.getLastRestTime(), now).toSeconds());
+            cooldownSeconds = Math.max(0, REST_COOLDOWN_MINUTES * 60L - cooldownSeconds);
+        }
+        String reason = "可休息";
+        if (cur >= REST_EROSION_LIMIT) reason = "侵蚀过高，休息无效";
+        else if (cur <= 3) reason = "侵蚀处于极低水平";
+        else if (cooldownSeconds > 0) reason = "休息冷却中";
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("available", "可休息".equals(reason));
+        state.put("reason", reason);
+        state.put("erosionLimit", REST_EROSION_LIMIT);
+        state.put("cooldownMinutes", REST_COOLDOWN_MINUTES);
+        state.put("cooldownSeconds", cooldownSeconds);
+        state.put("lastRestTime", st.getLastRestTime());
+        state.put("erosionReduction", 6);
+        return state;
+    }
+
+    /** 据点休息：仅能在侵蚀低于 70% 时使用，每次压制 6%，冷却 10 分钟 */
     @Transactional
     public Map<String, Object> rest(String username) {
         String name = requireUser(username);
         GxStatus st = requireStatus(name);
         int cur = st.getErosion() == null ? 0 : st.getErosion();
+        if (cur >= REST_EROSION_LIMIT) throw new IllegalArgumentException("侵蚀过高（达到 70%），据点休息无效，请先使用压制药剂");
         if (cur <= 3) throw new IllegalArgumentException("侵蚀已处于极低水平，无需休息");
+        if (st.getLastRestTime() != null && st.getLastRestTime().plusMinutes(REST_COOLDOWN_MINUTES).isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("据点休息冷却中，请等待 10 分钟");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        st.setLastRestTime(now);
         saveErosion(st, Math.max(3, cur - 6));
-        writeRecord(name, "行动", "据点休息", "侵蚀 " + cur + "% → " + st.getErosion() + "%（鬼化无法根除）");
+        writeRecord(name, "行动", "据点休息", "侵蚀 " + cur + "% → " + st.getErosion() + "%（冷却 10 分钟，鬼化无法根除）");
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("erosion", st.getErosion());
+        data.put("cooldownSeconds", REST_COOLDOWN_MINUTES * 60L);
+        data.put("rest", restState(st));
         return data;
     }
 
@@ -687,6 +736,149 @@ public class GxService {
     }
 
     // ==========================================================
+    //  供副本引擎复用的公开能力（侵蚀 / 诡币 / 记录 / 诡物 / 平衡）
+    // ==========================================================
+
+    /** 当前侵蚀值（自愈建档） */
+    public int currentErosion(String username) {
+        GxStatus st = requireStatus(requireUser(username));
+        return st.getErosion() == null ? 0 : st.getErosion();
+    }
+
+    /** 调整侵蚀并同步身体状态，返回调整后的值 */
+    public int applyErosion(String username, int delta) {
+        GxStatus st = requireStatus(requireUser(username));
+        int next = Math.max(0, Math.min(100, (st.getErosion() == null ? 0 : st.getErosion()) + delta));
+        saveErosion(st, next);
+        return next;
+    }
+
+    /** 直接设置侵蚀值（回溯用） */
+    public int setErosion(String username, int value) {
+        GxStatus st = requireStatus(requireUser(username));
+        saveErosion(st, value);
+        return st.getErosion();
+    }
+
+    /** 调整诡币，返回余额 */
+    public int applyCoins(String username, int delta) {
+        addCoin(requireUser(username), delta);
+        return requireStatus(requireUser(username)).getCoins() == null ? 0
+                : requireStatus(requireUser(username)).getCoins();
+    }
+
+    /** 消耗一枚意识锚点，成功返回 true */
+    public boolean consumeAnchor(String username) {
+        GxStatus st = requireStatus(requireUser(username));
+        int a = st.getAnchors() == null ? 0 : st.getAnchors();
+        if (a <= 0) return false;
+        st.setAnchors(a - 1);
+        st.setUpdateTime(LocalDateTime.now());
+        statusMapper.updateById(st);
+        return true;
+    }
+
+    /** 全域污染等级 +1（收容失败后世界难度永久提高） */
+    public int raiseWorldLevel(String username) {
+        GxStatus st = requireStatus(requireUser(username));
+        int lv = st.getWorldLevel() == null ? 1 : st.getWorldLevel();
+        st.setWorldLevel(lv + 1);
+        st.setUpdateTime(LocalDateTime.now());
+        statusMapper.updateById(st);
+        return st.getWorldLevel();
+    }
+
+    /** 公开写记录（副本事件用） */
+    public void logRecord(String username, String type, String title, String detail) {
+        writeRecord(requireUser(username), type, title, detail);
+    }
+
+    /** 破译规则后解锁一份个人卷宗笔记（幂等：同标题不重复） */
+    public void unlockRuleCodex(String username, String title, String content, String riskLevel) {
+        String name = requireUser(username);
+        Long dup = codexMapper.selectCount(new LambdaQueryWrapper<GxCodex>()
+                .eq(GxCodex::getOwner, name).eq(GxCodex::getTitle, title));
+        if (dup != null && dup > 0) return;
+        GxCodex c = new GxCodex();
+        c.setCode("PD-" + System.currentTimeMillis());
+        c.setTitle(title);
+        c.setCategory("诡异");
+        c.setRiskLevel(riskLevel == null ? "D" : riskLevel);
+        c.setIcon("👁");
+        String safe = content == null ? "" : content;
+        c.setSummary(safe.length() > 60 ? safe.substring(0, 60) : safe);
+        c.setContent("本人在鬼域中亲手破译的杀人规则：\n" + safe + "\n\n（个人笔记可能与官方卷宗有出入，请交叉核对。）");
+        c.setTags("破译,副本,个人发现");
+        c.setStarred(1);
+        c.setArchived(0);
+        c.setOwner(name);
+        c.setViewCount(0L);
+        c.setCreateTime(LocalDateTime.now());
+        codexMapper.insert(c);
+    }
+
+    /** 副本收容成功：把诡物加入用户仓库 */
+    public GxRelic grantRelic(String username, String name, String ability, String element, String rules, String icon) {
+        String name2 = requireUser(username);
+        GxRelic r = new GxRelic();
+        r.setUsername(name2);
+        r.setName(name);
+        r.setAbility(ability);
+        r.setElement(element == null ? "" : element);
+        r.setErosionRate(element != null && Set.of("血", "影").contains(element) ? "高" : "中");
+        r.setBalance("波动");
+        r.setRules(rules);
+        r.setIcon(icon);
+        r.setState("仓库");
+        r.setConflict(0);
+        r.setCreateTime(LocalDateTime.now());
+        relicMapper.insert(r);
+        return r;
+    }
+
+    /** 灵异平衡计算：多诡互相制衡降低侵蚀增速，属性冲突则爆发。
+     *  返回 state(稳定/波动/临界/失控) 与每回合侵蚀增速。 */
+    public Map<String, Object> balanceOf(String username) {
+        String name = requireUser(username);
+        List<GxRelic> active = relicMapper.selectList(new LambdaQueryWrapper<GxRelic>()
+                .eq(GxRelic::getUsername, name).eq(GxRelic::getState, "驾驭"));
+        List<String> elements = active.stream().map(GxRelic::getElement)
+                .filter(e -> e != null && !e.isBlank()).collect(Collectors.toList());
+        int pairCount = elements.size() * (elements.size() - 1) / 2;
+        int restrain = 0, conflict = 0;
+        for (int i = 0; i < elements.size(); i++) {
+            for (int j = i + 1; j < elements.size(); j++) {
+                String a = elements.get(i), b = elements.get(j);
+                if (a.equals(b)) { conflict++; continue; }
+                boolean isRestrain = RESTRAIN_PAIRS.stream().anyMatch(p -> p.contains(a) && p.contains(b));
+                if (isRestrain) restrain++; else conflict++;
+            }
+        }
+        int base = active.stream().mapToInt(r -> erosionOfRate(r.getErosionRate())).sum();
+        int growth = Math.max(0, base - restrain * 2 + conflict * 3);
+        String state;
+        if (conflict >= 2 || growth >= 8) state = "失控";
+        else if (conflict >= 1 || growth >= 5) state = "临界";
+        else if (restrain >= 1 || active.size() >= 2) state = "稳定";
+        else state = active.isEmpty() ? "稳定" : "波动";
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("state", state);
+        m.put("activeCount", active.size());
+        m.put("baseGrowth", base);
+        m.put("restrainPairs", restrain);
+        m.put("conflictPairs", conflict);
+        m.put("growthPerTurn", growth);
+        return m;
+    }
+
+    /** 每回合（副本行动）按当前灵异平衡施加侵蚀 */
+    public int applyBalanceErosion(String username) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> b = balanceOf(username);
+        int growth = (Integer) b.get("growthPerTurn");
+        if (growth <= 0) return 0;
+        return applyErosion(username, growth);
+    }
 
     private String requireUser(String username) {
         if (username == null || username.isBlank()) throw new IllegalArgumentException("用户名不能为空");

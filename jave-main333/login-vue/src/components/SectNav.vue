@@ -39,6 +39,7 @@ const navItems = [
   { key: 'mission', label: '委托' },
   { key: 'relic', label: '诡物' },
   { key: 'archive', label: '档案' },
+  { key: 'settings', label: '设定' },
   { key: 'base', label: '据点' },
   { key: 'status', label: '状态' }
 ]

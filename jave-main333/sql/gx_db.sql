@@ -91,10 +91,24 @@ CREATE TABLE IF NOT EXISTS `gx_relic` (
   `icon`        VARCHAR(16)  DEFAULT '🕯️',
   `state`       VARCHAR(16)  NOT NULL DEFAULT '仓库' COMMENT '驾驭/封存/仓库',
   `conflict`    TINYINT      NOT NULL DEFAULT 0 COMMENT '是否与其他驾驭诡物冲突 0/1',
+  `element`     VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '灵异属性：影/时/火/血/雾/梦 (用于多诡制衡)',
   `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_gx_relic_user` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='诡异复苏-持有诡物';
+
+-- 兼容老库：幂等补列 element（MySQL 不支持 ADD COLUMN IF NOT EXISTS，用动态 SQL 判断）
+SET @gx_exist := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_relic' AND COLUMN_NAME='element');
+SET @gx_sql := IF(@gx_exist=0,
+  'ALTER TABLE `gx_relic` ADD COLUMN `element` VARCHAR(16) NOT NULL DEFAULT '''' COMMENT ''灵异属性''',
+  'SELECT 1');
+PREPARE gx_stmt FROM @gx_sql; EXECUTE gx_stmt; DEALLOCATE PREPARE gx_stmt;
+
+-- 幂等补充已有诡物的属性
+UPDATE `gx_relic` SET `element`='影' WHERE `name`='噬影烛台' AND (`element`='' OR `element` IS NULL);
+UPDATE `gx_relic` SET `element`='时' WHERE `name`='倒走的怀表' AND (`element`='' OR `element` IS NULL);
+UPDATE `gx_relic` SET `element`='血' WHERE `name`='人皮灯笼' AND (`element`='' OR `element` IS NULL);
 
 -- ------------------------------------------------------------
 -- 5. 物资目录（据点页商店货品，全局种子）
@@ -154,9 +168,27 @@ CREATE TABLE IF NOT EXISTS `gx_status` (
   `note`        VARCHAR(500) DEFAULT '' COMMENT '个人备注',
   `sound`       TINYINT      NOT NULL DEFAULT 1 COMMENT '设置-音效 0/1',
   `distortion`  TINYINT      NOT NULL DEFAULT 1 COMMENT '设置-画面失真 0/1',
+  `last_rest_time` DATETIME  DEFAULT NULL COMMENT '上次有效据点休息时间',
+  `world_level` INT          NOT NULL DEFAULT 1 COMMENT '全域污染等级：收容失败永久提高，世界难度递增',
   `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='诡异复苏-个人状态';
+
+-- 兼容老库：幂等补列 world_level
+SET @gx_exist2 := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_status' AND COLUMN_NAME='world_level');
+SET @gx_sql2 := IF(@gx_exist2=0,
+  'ALTER TABLE `gx_status` ADD COLUMN `world_level` INT NOT NULL DEFAULT 1 COMMENT ''全域污染等级''',
+  'SELECT 1');
+PREPARE gx_stmt2 FROM @gx_sql2; EXECUTE gx_stmt2; DEALLOCATE PREPARE gx_stmt2;
+
+-- 兼容老库：幂等补列 last_rest_time
+SET @gx_exist_rest := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_status' AND COLUMN_NAME='last_rest_time');
+SET @gx_sql_rest := IF(@gx_exist_rest=0,
+  'ALTER TABLE `gx_status` ADD COLUMN `last_rest_time` DATETIME DEFAULT NULL COMMENT ''上次有效据点休息时间''',
+  'SELECT 1');
+PREPARE gx_stmt_rest FROM @gx_sql_rest; EXECUTE gx_stmt_rest; DEALLOCATE PREPARE gx_stmt_rest;
 
 -- ------------------------------------------------------------
 -- 9. 个人历程 / 行动统计 / 鬼化危机记录（状态页）
@@ -186,6 +218,51 @@ CREATE TABLE IF NOT EXISTS `gx_search_history` (
   PRIMARY KEY (`id`),
   KEY `idx_gx_sh_user` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='诡异复苏-搜索历史';
+
+-- ------------------------------------------------------------
+-- 11. 副本实例（进入鬼域的一次探索）
+--     status: 进行中 / 安全撤离 / 收容成功 / 收容失败 / 全域沦陷
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `gx_instance` (
+  `id`            BIGINT       NOT NULL AUTO_INCREMENT,
+  `username`      VARCHAR(50)  NOT NULL,
+  `commission_id` BIGINT       NOT NULL,
+  `title`         VARCHAR(120) NOT NULL COMMENT '鬼域名称',
+  `location`      VARCHAR(120) DEFAULT '' COMMENT '事发地点',
+  `risk_level`    VARCHAR(4)   DEFAULT 'D',
+  `domain_key`    VARCHAR(40)  NOT NULL DEFAULT 'generic' COMMENT '场景模板 key',
+  `status`        VARCHAR(16)  NOT NULL DEFAULT '进行中',
+  `scene_state`   TEXT         COMMENT '场景探索状态 JSON（节点/线索/推理进度）',
+  `true_rule`     VARCHAR(200) DEFAULT '' COMMENT '本局真实杀人规则（结算后揭示）',
+  `domain_level`  INT          NOT NULL DEFAULT 1 COMMENT '鬼域扩张等级 1-5',
+  `timer`         INT          NOT NULL DEFAULT 0 COMMENT '已消耗时间/行动回合',
+  `erosion_gain`  INT          NOT NULL DEFAULT 0 COMMENT '本局侵蚀增量',
+  `outcome_note`  VARCHAR(300) DEFAULT '' COMMENT '结局说明',
+  `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `finish_time`   DATETIME     DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_gx_ins_user` (`username`),
+  KEY `idx_gx_ins_status` (`username`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='诡异复苏-副本实例';
+
+-- ------------------------------------------------------------
+-- 12. 副本线索（玩家在副本中收集的纸条/录音/痕迹）
+--     kind: 纸条 / 录音 / 痕迹 / 物件
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `gx_clue` (
+  `id`          BIGINT       NOT NULL AUTO_INCREMENT,
+  `username`    VARCHAR(50)  NOT NULL,
+  `instance_id` BIGINT       NOT NULL,
+  `code`        VARCHAR(40)  NOT NULL COMMENT '场景内线索编号',
+  `kind`        VARCHAR(16)  NOT NULL DEFAULT '纸条' COMMENT '线索类型',
+  `title`       VARCHAR(120) DEFAULT '',
+  `content`     TEXT,
+  `key_clue`    TINYINT      NOT NULL DEFAULT 0 COMMENT '是否指向真实规则的关键线索',
+  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_gx_clue_ins` (`instance_id`),
+  UNIQUE KEY `uk_gx_clue` (`instance_id`, `code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='诡异复苏-副本线索';
 
 
 -- ============================================================
