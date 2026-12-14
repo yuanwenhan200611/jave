@@ -1,0 +1,333 @@
+/* 《诡异复苏》六大页面共享样式 —— 驭诡局内部系统 / 官方档案风
+   低饱和深灰 · 冷白文字 · 暗红警示 · 细线 · 无辉光 · 克制动效 */
+
+.gx-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 8px 64px;
+}
+
+/* ---------- 页头：极简文字，无印章 / 无水印 / 无渐变辉光 ---------- */
+.gx-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 18px 4px 14px;
+  margin: 10px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.gx-hero h1 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  color: var(--text);
+}
+.gx-hero p {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: .5px;
+  line-height: 1.5;
+}
+.gx-hero-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- 通用区块 / 卡片：半透明深色底板 + 细分割线 ---------- */
+.gx-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.gx-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--text);
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.gx-panel-title::before {
+  content: "";
+  width: 2px;
+  height: 13px;
+  background: var(--primary);
+}
+.gx-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: .5px;
+  font-weight: 400;
+}
+
+.gx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 12px;
+}
+.gx-card {
+  position: relative;
+  background: rgba(26, 29, 32, .6);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 15px 17px;
+  transition: background .25s ease, border-color .25s ease;
+}
+.gx-card:hover {
+  background: rgba(34, 38, 42, .72);
+  border-color: var(--border-strong);
+}
+.gx-card.starred { border-left: 2px solid var(--blood-soft); }
+.gx-card.starred::after {
+  content: "重点";
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--blood-soft);
+  font-size: 10px;
+  letter-spacing: 1px;
+  border: 1px solid var(--blood);
+  padding: 1px 5px;
+  border-radius: 2px;
+}
+
+/* ---------- 徽章：扁平小标签，无填充光晕 ---------- */
+.gx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 11px;
+  letter-spacing: .5px;
+  border: 1px solid transparent;
+  line-height: 1.5;
+}
+.gx-risk {
+  min-width: 20px;
+  justify-content: center;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* D 浅绿 / C 黄 / B 橙 / A 深红 / S 暗血红 —— 低饱和，仅描边+淡底 */
+.gx-risk-D { background: rgba(127, 156, 134, .1); color: var(--risk-d); border-color: rgba(127, 156, 134, .38); }
+.gx-risk-C { background: rgba(182, 162, 94, .1); color: var(--risk-c); border-color: rgba(182, 162, 94, .38); }
+.gx-risk-B { background: rgba(189, 138, 86, .1); color: var(--risk-b); border-color: rgba(189, 138, 86, .38); }
+.gx-risk-A { background: rgba(162, 74, 79, .12); color: var(--risk-a); border-color: rgba(162, 74, 79, .48); }
+.gx-risk-S { background: rgba(125, 43, 53, .16); color: #b25c66; border-color: rgba(125, 43, 53, .7); }
+
+.gx-tag {
+  background: rgba(124, 138, 146, .1);
+  color: var(--primary-light);
+  border-color: rgba(124, 138, 146, .3);
+}
+.gx-tag-plain {
+  background: rgba(255, 255, 255, .025);
+  color: var(--text-soft);
+  border-color: var(--border);
+}
+
+/* ---------- 按钮：低调、细边框、无渐变 ---------- */
+.gx-btn {
+  padding: 6px 13px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, .03);
+  color: var(--text-soft);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: .5px;
+  cursor: pointer;
+  transition: background .25s ease, color .25s ease, border-color .25s ease;
+}
+.gx-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .07);
+  color: var(--text);
+  border-color: var(--primary);
+}
+.gx-btn:disabled { opacity: .4; cursor: not-allowed; }
+.gx-btn-primary {
+  background: rgba(124, 138, 146, .14);
+  border-color: var(--primary);
+  color: var(--text);
+}
+.gx-btn-primary:hover:not(:disabled) { background: rgba(124, 138, 146, .24); }
+.gx-btn-danger {
+  background: transparent;
+  border-color: rgba(143, 53, 64, .5);
+  color: var(--blood-soft);
+}
+.gx-btn-danger:hover:not(:disabled) { background: rgba(143, 53, 64, .14); border-color: var(--blood); }
+.gx-btn-sm { padding: 4px 10px; font-size: 11px; }
+
+/* ---------- 筛选 chips：扁平小标签 ---------- */
+.gx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.gx-chip {
+  padding: 5px 12px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: .5px;
+  cursor: pointer;
+  transition: color .25s ease, border-color .25s ease, background .25s ease;
+}
+.gx-chip:hover { color: var(--text-soft); border-color: var(--border-strong); }
+.gx-chip.active {
+  background: rgba(143, 53, 64, .1);
+  border-color: rgba(143, 53, 64, .5);
+  color: var(--blood-soft);
+}
+.gx-chip small { opacity: .7; margin-left: 3px; font-size: 10px; }
+
+/* ---------- 空状态 ---------- */
+.gx-empty {
+  padding: 34px 18px;
+  text-align: center;
+  color: var(--text-dim);
+  letter-spacing: .5px;
+  font-size: 12px;
+}
+
+/* ---------- 输入框：细边框、无圆角装饰 ---------- */
+.gx-input,
+.gx-textarea,
+.gx-select {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--card-input);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color .25s ease;
+}
+.gx-input:focus,
+.gx-textarea:focus,
+.gx-select:focus { border-color: var(--primary); }
+.gx-input::placeholder,
+.gx-textarea::placeholder { color: var(--text-dim); }
+.gx-textarea { resize: vertical; min-height: 88px; line-height: 1.7; }
+.gx-field { margin-bottom: 13px; }
+.gx-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-soft);
+  letter-spacing: .5px;
+}
+
+/* 手写感笔记字体：仅用于个人线索笔记，与系统界面形成区别 */
+.gx-handwriting {
+  font-family: "STKaiti", "KaiTi", "Kaiti SC", "楷体", cursive;
+  letter-spacing: .5px;
+}
+
+/* ---------- 弹层：细边框、无大圆角、无光晕 ---------- */
+.gx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(10, 12, 14, .82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.gx-modal {
+  width: min(640px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: #1c1f22;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  padding: 22px 24px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+}
+.gx-modal h3 {
+  font-size: 16px;
+  color: var(--text);
+  letter-spacing: 2px;
+  margin-bottom: 14px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.gx-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 18px;
+}
+.gx-modal-close {
+  float: right;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 20px;
+  cursor: pointer;
+  line-height: 1;
+  transition: color .25s ease;
+}
+.gx-modal-close:hover { color: var(--text); }
+
+/* ---------- 描述列表 / 机密文档正文 ---------- */
+.gx-desc { display: grid; grid-template-columns: 84px 1fr; gap: 9px 14px; font-size: 13px; line-height: 1.7; }
+.gx-desc dt { color: var(--text-dim); letter-spacing: .5px; }
+.gx-desc dd { color: var(--text); }
+.gx-content {
+  white-space: pre-wrap;
+  line-height: 1.85;
+  color: var(--text-soft);
+  font-size: 13px;
+  background: rgba(0, 0, 0, .22);
+  border-left: 2px solid var(--border-strong);
+  padding: 12px 15px;
+  margin-top: 12px;
+}
+
+/* ---------- 两栏布局 ---------- */
+.gx-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 860px) {
+  .gx-cols { grid-template-columns: 1fr; }
+}
+
+/* ---------- 通用折叠区（历史记录） ---------- */
+.gx-fold { border: 1px solid var(--border); border-radius: 3px; background: var(--card); margin-bottom: 16px; }
+.gx-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 18px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  transition: color .25s ease;
+}
+.gx-fold > summary::-webkit-details-marker { display: none; }
+.gx-fold > summary::before { content: "+ "; color: var(--text-dim); }
+.gx-fold[open] > summary::before { content: "− "; }
+.gx-fold > summary:hover { color: var(--text-soft); }
+.fold-count { font-size: 10px; color: var(--text-dim); margin-left: 6px; }
+.fold-body { padding: 0 18px 14px; border-top: 1px solid var(--border); }
