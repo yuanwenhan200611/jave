@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>档案页 · 复古残破泛黄书页档案 预览</title>
+<style>
+  :root{--blood:#8f3540;--blood-soft:#b15660;--paper-line:rgba(196,184,160,.16);--paper-text:#cfc8b9;--text-dim:#646e75;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#26231d;color:#d6dce0;padding:26px;min-height:100vh}
+  .wrap{max-width:1120px;margin:0 auto}
+  .demo-hd{margin-bottom:4px;border-bottom:1px solid var(--paper-line);padding-bottom:12px;display:flex;align-items:flex-end;gap:16px}
+  .demo-hd h1{font-size:20px;letter-spacing:3px;color:var(--paper-text);font-weight:600}
+  .demo-hd p{margin-top:6px;font-size:12px;color:var(--text-dim);letter-spacing:.5px}
+  .demo-hd .spacer{margin-left:auto}
+  .notice{display:flex;gap:12px;align-items:center;margin-top:14px;padding:10px 13px;border:1px solid rgba(143,53,64,.35);border-left:2px solid var(--blood);background:rgba(143,53,64,.06);font-size:11px;line-height:1.7}
+  .notice b{flex-shrink:0;color:var(--blood-soft);font-weight:500;letter-spacing:1px}
+  .notice span{color:var(--text-dim)}
+  .guide{margin-top:14px;border:1px solid rgba(196,184,160,.16);border-radius:3px;background:rgba(44,41,35,.5)}
+  .guide summary{list-style:none;cursor:pointer;padding:9px 13px;font-size:11px;color:var(--paper-text);letter-spacing:1px}
+  .guide summary::-webkit-details-marker{display:none}
+  .guide summary::before{content:"▾ ";color:var(--blood-soft)}
+  .guide-body{padding:2px 13px 13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 16px}
+  .guide-item{display:flex;gap:8px;align-items:baseline;font-size:11px;line-height:1.6;color:var(--text-dim)}
+  .guide-item b{flex:0 0 17px;text-align:center;border:1px solid currentColor;border-radius:2px;font-weight:600}
+  .guide-item i{font-style:normal;color:var(--paper-text)}
+  .rk-D{color:#4c6b52}.rk-C{color:#84661f}.rk-B{color:#9c6531}.rk-A{color:#a24a4f}.rk-S{color:#b15660}
+  .tabs{display:flex;gap:0;margin:16px 0 0;border-bottom:1px solid var(--paper-line)}
+  .tabs span{padding:9px 18px;font-size:13px;letter-spacing:1px;color:var(--text-dim)}
+  .tabs span.on{color:var(--paper-text);border-bottom:2px solid var(--blood-soft)}
+  .flags{display:flex;gap:7px;margin:12px 0 4px}
+  .flags span{padding:3px 10px;border:1px solid var(--paper-line);border-radius:2px;font-size:11px;color:var(--text-dim)}
+  .flags span.on{color:var(--paper-text);border-color:rgba(196,184,160,.4);background:rgba(196,184,160,.06)}
+  .rf{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 14px}
+  .rf-label{font-size:11px;color:var(--text-dim);letter-spacing:1px;margin-right:2px}
+  .rf span{padding:3px 9px;border:1px solid var(--paper-line);border-radius:2px;font-size:11px;color:var(--text-dim)}
+  .rf span.on{color:var(--paper-text);border-color:rgba(196,184,160,.45);background:rgba(196,184,160,.08)}
+  .rf span.on.rk-S{color:var(--blood-soft);border-color:var(--blood);background:rgba(143,53,64,.12)}
+  .rf small{opacity:.65;margin-left:2px;font-size:10px}
+  .hint{font-size:11px;color:#6b6355;margin:0 0 14px;line-height:1.7}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:16px}
+
+  /* ===== 纸页模板（与 gx.css .paper-frame 一致，已增强） ===== */
+  .paper-frame{position:relative;isolation:isolate;color:#3a3020;border:1px solid #8a7049;border-radius:2px;outline:1px solid rgba(92,70,38,.38);outline-offset:-6px;
+    box-shadow:inset 0 0 30px rgba(70,48,20,.3),inset 0 0 0 7px rgba(255,248,224,.07),0 6px 18px rgba(0,0,0,.38);
+    background:
+      radial-gradient(circle at 9px 15px,#362a17 3.2px,rgba(74,55,30,.6) 4px,transparent 5px) left 3px top 20px/100% 46px repeat-y,
+      linear-gradient(90deg,transparent 55%,rgba(92,68,34,.13) 55.4%,rgba(255,250,228,.14) 56%,transparent 56.6%),
+      radial-gradient(ellipse at 78% 18%,rgba(126,86,34,.22),transparent 40%),
+      radial-gradient(ellipse at 14% 84%,rgba(112,78,32,.2),transparent 40%),
+      radial-gradient(circle at 62% 66%,rgba(96,74,38,.13) 0 6px,transparent 9px),
+      repeating-linear-gradient(0deg,rgba(96,74,42,.05) 0 1px,transparent 1px 4px),
+      repeating-linear-gradient(90deg,rgba(96,74,42,.035) 0 1px,transparent 1px 5px),
+      linear-gradient(135deg,#ddcda2 0%,#ceb987 46%,#bda476 100%);
+    transition:filter .25s ease,box-shadow .25s ease}
+  /* 触碰反馈：纸面提亮变暖、边框加深、投影加强，始终保持浅色纸页与墨字清晰 */
+  .paper-frame:hover{filter:brightness(1.05) saturate(1.05);border-color:#7a5c33;box-shadow:inset 0 0 30px rgba(70,48,20,.28),inset 0 0 0 7px rgba(255,248,224,.1),0 10px 26px rgba(0,0,0,.46)}
+  .paper-frame::before{content:"";position:absolute;top:0;right:0;z-index:1;width:0;height:0;border-style:solid;border-width:0 24px 24px 0;border-color:transparent #a48c5d transparent transparent;filter:drop-shadow(-2px 2px 1px rgba(60,42,18,.45))}
+  .paper-frame--torn{
+    box-shadow:inset 0 0 38px rgba(70,46,18,.4),inset 0 0 0 7px rgba(255,248,224,.05),0 6px 18px rgba(0,0,0,.38);
+    background:
+      repeating-linear-gradient(135deg,transparent 0 8px,rgba(70,50,22,.16) 8px 11px) left bottom/100% 6px no-repeat,
+      repeating-linear-gradient(45deg,transparent 0 9px,rgba(70,50,22,.12) 9px 11px) left top/100% 4px no-repeat,
+      radial-gradient(circle at 9px 15px,#362a17 3.2px,rgba(74,55,30,.6) 4px,transparent 5px) left 3px top 20px/100% 46px repeat-y,
+      linear-gradient(90deg,transparent 55%,rgba(92,68,34,.14) 55.4%,rgba(255,250,228,.14) 56%,transparent 56.6%),
+      radial-gradient(ellipse at 78% 18%,rgba(126,86,34,.26),transparent 40%),
+      radial-gradient(ellipse at 14% 84%,rgba(112,78,32,.24),transparent 40%),
+      radial-gradient(circle at 62% 66%,rgba(96,74,38,.16) 0 7px,transparent 11px),
+      repeating-linear-gradient(0deg,rgba(96,74,42,.055) 0 1px,transparent 1px 4px),
+      repeating-linear-gradient(90deg,rgba(96,74,42,.04) 0 1px,transparent 1px 5px),
+      linear-gradient(135deg,#dccaa0 0%,#ccb684 46%,#baa075 100%)}
+  .paper-frame--clean::before{display:none}
+  .badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:2px;font-size:11px;letter-spacing:.5px;border:1px solid rgba(92,72,42,.4);background:rgba(255,250,235,.16);color:#4b3d28;line-height:1.5}
+  .risk{min-width:20px;justify-content:center;font-weight:600}
+  .risk-B{color:#8c5626;background:rgba(160,100,45,.12);border-color:rgba(140,86,38,.5)}
+  .risk-S{color:#6d2029;background:rgba(125,43,53,.16);border-color:rgba(109,32,41,.65)}
+  .src-official{color:#3f5a66;border-color:rgba(63,90,102,.45);background:rgba(91,132,150,.12)}
+  .src-personal{color:#7a6222;border-color:rgba(122,98,34,.45);background:rgba(182,162,94,.16)}
+  .btn{padding:4px 10px;border-radius:2px;border:1px solid rgba(92,72,42,.48);background:rgba(255,250,235,.2);color:#453923;font-family:inherit;font-size:11px;letter-spacing:.5px;cursor:pointer}
+  .paper-stamp{display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;border:2px solid currentColor;border-radius:2px;font-family:"STKaiti","KaiTi","楷体",serif;font-size:13px;font-weight:700;letter-spacing:2px;color:#9c3b32;opacity:.72;transform:rotate(-7deg);box-shadow:inset 0 0 0 1px currentColor;white-space:nowrap;pointer-events:none}
+  .paper-stamp.faded{opacity:.45}
+  /* ===== 模板结束 ===== */
+
+  .card{padding:15px 17px 16px;display:flex;flex-direction:column;min-height:250px;overflow:hidden}
+  .card.starred{border-left:3px solid #8f3540}
+  .mark{position:absolute;right:10px;bottom:64px;z-index:-1;font-family:"STKaiti","KaiTi","楷体",serif;font-size:46px;font-weight:700;letter-spacing:4px;color:#6b4a22;opacity:.12;transform:rotate(-14deg);pointer-events:none;line-height:1}
+  .card h3{font-size:13px;margin-bottom:8px;font-weight:600;color:#332a1b}
+  .badges{display:flex;gap:6px;flex-wrap:wrap}
+  .summary{color:#5c4c35;font-size:12px;line-height:1.65;margin-top:11px}
+  .hand{font-family:"STKaiti","KaiTi",cursive;letter-spacing:.5px}
+  .key{display:flex;flex-direction:column;gap:4px;margin-top:9px;padding:7px 9px;border-left:2px solid rgba(143,53,64,.5);background:rgba(143,53,64,.06)}
+  .key span{font-size:11px;line-height:1.55;color:#5c3f24}
+  .key b{color:#8f3540;margin-right:6px;font-weight:600}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .actions{display:flex;gap:7px;margin-top:13px;flex-wrap:wrap}
+
+  .overlay{background:rgba(26,22,16,.58);backdrop-filter:blur(2px);padding:20px;z-index:9;display:flex;align-items:flex-start;justify-content:center}
+  .modal{width:min(600px,100%);max-height:90vh;overflow:auto;padding:24px 26px}
+  .modal h3{font-size:16px;letter-spacing:2px;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid rgba(92,72,42,.38)}
+  .dstamp{position:absolute;top:18px;right:22px}
+  .detail-badges{display:flex;gap:8px;flex-wrap:wrap}
+  .dsummary{margin:14px 0 4px;color:#5c4c35;font-size:13px;line-height:1.7}
+  .drow{display:flex;gap:11px;padding:9px 0;border-bottom:1px dashed rgba(92,72,42,.28)}
+  .drow:last-child{border-bottom:none}
+  .dlabel{flex:0 0 auto;align-self:flex-start;padding:1px 8px;border:1px solid rgba(92,72,42,.5);border-radius:2px;background:rgba(255,248,224,.4);color:#5b4a31;font-size:11px;letter-spacing:1px;white-space:nowrap}
+  .drow.rule .dlabel{color:#8f3540;border-color:rgba(143,53,64,.6);background:rgba(143,53,64,.07);font-weight:600}
+  .dtext{color:#3f3523;font-size:13px;line-height:1.85;white-space:pre-wrap}
+  .drow.rule .dtext{color:#402f18;font-weight:500}
+  .close{position:absolute;top:10px;right:16px;background:none;border:none;color:#6b5a3d;font-size:22px;cursor:pointer}
+  .sec-title{font-size:11px;color:#7c6a4b;letter-spacing:1px;margin:26px 0 12px;border-bottom:1px solid var(--paper-line);padding-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="demo-hd">
+    <div><h1>档案</h1><p>诡异图鉴 / 诡物志 / 线索笔记 / 事件卷宗 —— 每一条线索都可能是活下来的钥匙</p></div>
+    <button class="btn spacer">＋ 新增笔记</button>
+  </div>
+  <div class="notice"><b>档案可信度警示</b><span>官方卷宗可能存在错误记录；个人笔记来自亲历判断。任何单一来源都不应被完全信任，请交叉核对后再据此行动。</span></div>
+  <details class="guide" open>
+    <summary>危险等级速查 · 遭遇时如何处置</summary>
+    <div class="guide-body">
+      <div class="guide-item"><b class="rk-D">D</b><span><i>低危</i> — 可单人侦查，佩戴基础防护即可。</span></div>
+      <div class="guide-item"><b class="rk-C">C</b><span><i>中危</i> — 需两人同行，携带封印胶带，勿单独行动。</span></div>
+      <div class="guide-item"><b class="rk-B">B</b><span><i>高危</i> — 须向执事报备，配封印器具，保持撤离路线畅通。</span></div>
+      <div class="guide-item"><b class="rk-A">A</b><span><i>极危</i> — 非 A 级调查员禁止接近，发现即刻上报封锁。</span></div>
+      <div class="guide-item"><b class="rk-S">S</b><span><i>最高</i> — 绝对封存，禁止一切民间接触，仅最高权限可调阅。</span></div>
+    </div>
+  </details>
+  <div class="tabs"><span class="on">诡异图鉴</span><span>诡物志</span><span>线索笔记</span><span>事件卷宗</span></div>
+  <div class="flags"><span class="on">全部</span><span>重点</span><span>归档</span></div>
+  <div class="rf"><span class="rf-label">危险等级</span><span class="rk-D">D <small>2</small></span><span class="rk-C">C <small>1</small></span><span class="rk-B on">B <small>1</small></span><span class="rk-A">A <small>1</small></span><span class="rk-S on">S <small>1</small></span><span>不限</span></div>
+  <p class="hint">复古残破泛黄书页：焦边 · 折痕 · 水渍霉斑 · 装订孔 · 右上折角 · 上下锯齿撕边 · 双线内框 · 淡"已归档/待核/绝密"水印。卡片摘要下直接摘出可操作的"规则"要点。</p>
+
+  <div class="grid">
+    <article class="paper-frame paper-frame--torn card starred">
+      <span class="mark">已归档</span>
+      <h3>午夜电梯</h3>
+      <div class="badges"><span class="badge risk risk-B">B</span><span class="badge src-official">官方归档</span><span class="badge">GX-001</span></div>
+      <p class="summary">只在凌晨 3:33 停靠负一层的电梯。</p>
+      <div class="key"><span><b>规则</b>登上电梯后，若提示音响起三次，请勿回头…</span></div>
+      <div class="tags"><span class="badge">电梯</span><span class="badge">镜像</span><span class="badge">凌晨</span></div>
+      <div class="actions"><button class="btn">查看详情</button><button class="btn">取消重点</button></div>
+    </article>
+
+    <article class="paper-frame paper-frame--torn card">
+      <span class="mark">绝密</span>
+      <h3>井底来客</h3>
+      <div class="badges"><span class="badge risk risk-S">S</span><span class="badge src-official">官方归档</span><span class="badge">GX-005</span></div>
+      <p class="summary">枯井深处传来叫他名字的声音，井水却在一个月内上涨了十米。</p>
+      <div class="key"><span><b>规则</b>绝不可向井内张望超过三秒。任何应答都会被视为"邀约"…</span></div>
+      <div class="tags"><span class="badge">井</span><span class="badge">邀约</span><span class="badge">高危</span></div>
+      <div class="actions"><button class="btn">查看详情</button><button class="btn">标记重点</button></div>
+    </article>
+
+    <article class="paper-frame paper-frame--torn card">
+      <span class="mark">待核</span>
+      <h3>侵蚀初期自查清单</h3>
+      <div class="badges"><span class="badge risk" style="color:#4c6b52;border-color:rgba(76,107,82,.5)">D</span><span class="badge src-personal">个人记录</span><span class="badge">BJ-002</span></div>
+      <p class="summary hand">如何判断自己是否已被侵蚀：照镜子时先看影子。</p>
+      <div class="key"><span><b>注意</b>① 影子是否比身体先动；② 对疼痛的反应是否延迟…</span></div>
+      <div class="tags"><span class="badge">侵蚀</span><span class="badge">自查</span><span class="badge">影子</span></div>
+      <div class="actions"><button class="btn">查看详情</button><button class="btn">标记重点</button><button class="btn">归档</button></div>
+    </article>
+  </div>
+
+  <div class="sec-title">详情弹层 · 暖色遮罩（点开不再整屏压黑）+ 结构化要点 + 做旧印章</div>
+</div>
+
+<div class="overlay">
+  <div class="modal paper-frame paper-frame--clean" style="position:relative">
+    <button class="close">×</button>
+    <span class="dstamp paper-stamp faded">官方归档</span>
+    <h3>午夜电梯</h3>
+    <div class="detail-badges">
+      <span class="badge risk risk-B">危险 B</span><span class="badge">GX-001</span><span class="badge">诡异</span>
+      <span class="badge src-official">官方归档 · 仍须核对</span>
+    </div>
+    <p class="dsummary">只在凌晨 3:33 停靠负一层的电梯。</p>
+    <div class="drow rule"><span class="dlabel">规则</span><span class="dtext">登上电梯后，若提示音响起三次，请勿回头。若你在镜中看见多出的人影，按住开门键直到它离开。负一层不存在任何楼层标识，切勿走出。</span></div>
+    <div class="drow"><span class="dlabel">判定</span><span class="dtext">低位规则型诡异，遵守固定触发条件。已纳入 C 级巡查名单。</span></div>
+  </div>
+</div>
+</body>
+</html>

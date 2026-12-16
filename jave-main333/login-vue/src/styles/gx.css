@@ -331,3 +331,173 @@
 .gx-fold > summary:hover { color: var(--text-soft); }
 .fold-count { font-size: 10px; color: var(--text-dim); margin-left: 6px; }
 .fold-body { padding: 0 18px 14px; border-top: 1px solid var(--border); }
+
+/* ============================================================
+   旧纸页 / 书本残页 边框模板（可复用）
+   ------------------------------------------------------------
+   用法：给任意容器加 .paper-frame 即得到一张泛黄旧纸；
+         追加 .paper-frame--torn 得到边缘更毛糙的残页；
+         追加 .paper-frame--clean 去掉折角（适合弹层整页）。
+   模板自带纸面纹理 / 装订孔 / 折角 / 双线内框，并把内部常见
+   元素（h3 / 徽章 / 按钮 / 输入框 / 正文）改为墨色适配，
+   避免深色主题组件套到浅色纸上后看不清。
+   ============================================================ */
+.paper-frame {
+  position: relative;
+  isolation: isolate;
+  color: #3a3020;
+  border: 1px solid #8a7049;
+  border-radius: 2px;
+  outline: 1px solid rgba(92, 70, 38, .38);
+  outline-offset: -6px;
+  box-shadow:
+    inset 0 0 30px rgba(70, 48, 20, .3),      /* 焦暗内缘 */
+    inset 0 0 0 7px rgba(255, 248, 224, .07), /* 内框提亮 */
+    0 6px 18px rgba(0, 0, 0, .38);
+  background:
+    /* 左侧装订孔：每 46px 一个，模拟从册页撕下 */
+    radial-gradient(circle at 9px 15px, #362a17 3.2px, rgba(74, 55, 30, .6) 4px, transparent 5px) left 3px top 20px / 100% 46px repeat-y,
+    /* 折痕：竖向对折压痕 + 高光 */
+    linear-gradient(90deg, transparent 55%, rgba(92, 68, 34, .13) 55.4%, rgba(255, 250, 228, .14) 56%, transparent 56.6%),
+    /* 水渍 / 茶渍 / 霉斑 */
+    radial-gradient(ellipse at 78% 18%, rgba(126, 86, 34, .22), transparent 40%),
+    radial-gradient(ellipse at 14% 84%, rgba(112, 78, 32, .2), transparent 40%),
+    radial-gradient(circle at 62% 66%, rgba(96, 74, 38, .13) 0 6px, transparent 9px),
+    /* 纸纤维：横竖细纹 */
+    repeating-linear-gradient(0deg, rgba(96, 74, 42, .05) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(96, 74, 42, .035) 0 1px, transparent 1px 5px),
+    /* 纸底主色：更暖更泛黄 */
+    linear-gradient(135deg, #ddcda2 0%, #ceb987 46%, #bda476 100%);
+  transition: filter .25s ease, box-shadow .25s ease;
+}
+.paper-frame:hover {
+  filter: brightness(1.03) saturate(1.03);
+  box-shadow:
+    inset 0 0 26px rgba(70, 48, 20, .26),
+    inset 0 0 0 7px rgba(255, 248, 224, .08),
+    0 8px 22px rgba(0, 0, 0, .44);
+}
+/* 纸页卡片 hover：盖掉全局 .gx-card:hover 的深色背景，保持浅色纸面 + 墨字可读。
+   仍保留“碰到变色”的反馈——纸面提亮变暖、边框加深、投影加强，绝不切暗。 */
+.gx-card.paper-frame:hover {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 8px, rgba(70, 50, 22, .15) 8px 11px) left bottom / 100% 6px no-repeat,
+    repeating-linear-gradient(45deg, transparent 0 9px, rgba(70, 50, 22, .11) 9px 11px) left top / 100% 4px no-repeat,
+    radial-gradient(circle at 9px 15px, #362a17 3.2px, rgba(74, 55, 30, .6) 4px, transparent 5px) left 3px top 20px / 100% 46px repeat-y,
+    linear-gradient(90deg, transparent 55%, rgba(92, 68, 34, .15) 55.4%, rgba(255, 250, 228, .18) 56%, transparent 56.6%),
+    radial-gradient(ellipse at 78% 18%, rgba(126, 86, 34, .22), transparent 40%),
+    radial-gradient(ellipse at 14% 84%, rgba(112, 78, 32, .22), transparent 40%),
+    repeating-linear-gradient(0deg, rgba(96, 74, 42, .055) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(96, 74, 42, .04) 0 1px, transparent 1px 5px),
+    linear-gradient(135deg, #e6d7ae 0%, #d6c28f 46%, #c5ab7d 100%);
+  border-color: #7a5c33;
+  filter: brightness(1.03) saturate(1.05);
+  box-shadow:
+    inset 0 0 30px rgba(70, 48, 20, .28),
+    inset 0 0 0 7px rgba(255, 248, 224, .1),
+    0 10px 26px rgba(0, 0, 0, .46);
+}
+/* 右上角折角：折起的三角 + 折痕阴影 */
+.paper-frame::before {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  z-index: 1;
+  width: 0; height: 0;
+  border-style: solid;
+  border-width: 0 24px 24px 0;
+  border-color: transparent #a48c5d transparent transparent;
+  filter: drop-shadow(-2px 2px 1px rgba(60, 42, 18, .45));
+}
+/* 残页：更明显的锯齿撕边 + 焦渍 + 缺角 */
+.paper-frame--torn {
+  box-shadow:
+    inset 0 0 38px rgba(70, 46, 18, .4),
+    inset 0 0 0 7px rgba(255, 248, 224, .05),
+    0 6px 18px rgba(0, 0, 0, .38);
+  background:
+    /* 上下双撕边 */
+    repeating-linear-gradient(135deg, transparent 0 8px, rgba(70, 50, 22, .16) 8px 11px) left bottom / 100% 6px no-repeat,
+    repeating-linear-gradient(45deg, transparent 0 9px, rgba(70, 50, 22, .12) 9px 11px) left top / 100% 4px no-repeat,
+    radial-gradient(circle at 9px 15px, #362a17 3.2px, rgba(74, 55, 30, .6) 4px, transparent 5px) left 3px top 20px / 100% 46px repeat-y,
+    linear-gradient(90deg, transparent 55%, rgba(92, 68, 34, .14) 55.4%, rgba(255, 250, 228, .14) 56%, transparent 56.6%),
+    radial-gradient(ellipse at 78% 18%, rgba(126, 86, 34, .26), transparent 40%),
+    radial-gradient(ellipse at 14% 84%, rgba(112, 78, 32, .24), transparent 40%),
+    radial-gradient(circle at 62% 66%, rgba(96, 74, 38, .16) 0 7px, transparent 11px),
+    repeating-linear-gradient(0deg, rgba(96, 74, 42, .055) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(96, 74, 42, .04) 0 1px, transparent 1px 5px),
+    linear-gradient(135deg, #dccaa0 0%, #ccb684 46%, #baa075 100%);
+}
+/* 干净整页：去掉折角（弹层用） */
+.paper-frame--clean::before { display: none; }
+
+/* --- 纸面内部元素：统一墨色，保证浅底可读 --- */
+.paper-frame h3,
+.paper-frame .gx-panel-title { color: #332a1b; }
+.paper-frame.gx-modal h3 { border-bottom-color: rgba(92, 72, 42, .38); }
+.paper-frame .gx-badge { color: #4b3d28; border-color: rgba(92, 72, 42, .4); background: rgba(255, 250, 235, .16); }
+.paper-frame .gx-tag-plain { color: #5b4a31; }
+.paper-frame .gx-risk-D { color: #4c6b52; background: rgba(90, 120, 96, .12); border-color: rgba(76, 107, 82, .5); }
+.paper-frame .gx-risk-C { color: #84661f; background: rgba(150, 120, 40, .12); border-color: rgba(132, 102, 31, .5); }
+.paper-frame .gx-risk-B { color: #8c5626; background: rgba(160, 100, 45, .12); border-color: rgba(140, 86, 38, .5); }
+.paper-frame .gx-risk-A { color: #8a3038; background: rgba(150, 55, 62, .12); border-color: rgba(138, 48, 56, .55); }
+.paper-frame .gx-risk-S { color: #6d2029; background: rgba(125, 43, 53, .16); border-color: rgba(109, 32, 41, .65); }
+.paper-frame .gx-btn {
+  color: #453923;
+  border-color: rgba(92, 72, 42, .48);
+  background: rgba(255, 250, 235, .2);
+}
+.paper-frame .gx-btn:hover:not(:disabled) {
+  color: #2c2415;
+  border-color: rgba(92, 72, 42, .75);
+  background: rgba(255, 250, 235, .38);
+}
+.paper-frame .gx-btn-primary { background: rgba(92, 72, 42, .16); }
+.paper-frame .gx-input,
+.paper-frame .gx-textarea,
+.paper-frame .gx-select {
+  background: rgba(255, 250, 235, .32);
+  border-color: rgba(92, 72, 42, .45);
+  color: #332a1b;
+}
+.paper-frame .gx-input::placeholder,
+.paper-frame .gx-textarea::placeholder { color: #7c6a4b; }
+.paper-frame .gx-field label { color: #574831; }
+.paper-frame .gx-content {
+  background: rgba(96, 74, 42, .09);
+  border-left-color: rgba(92, 72, 42, .5);
+  color: #3f3523;
+}
+.paper-frame .gx-modal-close { color: #6b5a3d; }
+.paper-frame .gx-modal-close:hover { color: #2c2415; }
+.paper-frame .gx-empty { color: #6b5a3d; }
+
+/* 做旧印章：斜盖在纸面上，红色双线方框 */
+.paper-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  font-family: "STKaiti", "KaiTi", "Kaiti SC", "楷体", serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.2;
+  color: #9c3b32;
+  opacity: .72;
+  transform: rotate(-7deg);
+  box-shadow: inset 0 0 0 1px currentColor;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.paper-stamp--seal { color: #8a3038; }
+.paper-stamp--check { color: #3f5a66; }
+.paper-stamp--faded { opacity: .45; }
+
+/* 做旧遮罩：暖褐半透明，点开档案不再压黑整屏 */
+.gx-overlay--paper {
+  background: rgba(26, 22, 16, .58);
+  backdrop-filter: blur(2px);
+}
