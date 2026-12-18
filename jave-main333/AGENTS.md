@@ -251,3 +251,69 @@ jave-main/
 ### 验证记录
 - `npm run build` 通过（44 modules）；浏览器逐页截图确认 7 页渲染正确；
   低侵蚀(18%)实测 data-erosion=low 且未挂 fx-distortion（页面不抖动）。
+
+---
+
+## 【2026-12-18 新增】驾驭诡异系统（驭诡）
+
+> 在既有鬼域破译规则的基础上，新增一条**高风险高回报**路线：破译后可"尝试驾驭"该鬼域的本源诡异。
+> 系统 = 驾驭判定 + 驭鬼辅助道具 + 动用力量加速侵蚀 + 相对属性拼图平衡 + 驭诡页。
+
+### 数据与目录
+- 新表 `gx_tamed`（sql/gx_db.sql 第 13 节）：ghost_key/name/element/risk_level/ability/passive/taboo/icon/state/use_count/power_level/erosion_rate。
+- 新实体 `entity/GxTamed.java` + `mapper/GxTamedMapper.java`（@Mapper）。
+- 新目录 `domain/GxTameCatalog.java`：每个鬼域 key 一只可驾驭诡异（含 element/risk/ability/passive/taboo/icon/baseRate）。
+  **加新诡异：改这里 + 对应模板 key**；未知 key 回退 generic。属性覆盖 火/影/时/梦/血/雾。
+- `gx_supply` 新增分类「驭鬼辅助」：`王小明·精神稳定器`(260)+18%、`鬼当铺·镇魂鬼墨`(340)+25% 并削减失败反噬。
+  判定靠 name 含「稳定器」/「鬼墨」，改名须同步 `GxService.tameGhost` 与 `DomainPage.assistBonusOf`。
+- `gx_codex` 新增 GX-011~014 诡异档案 + BJ-003 王小明研究笔记。
+
+### 核心逻辑（service/GxService.java）
+- `tameGhost(username, domainKey, assistIds)`：成功率 = baseRate + 道具(18/25) + 拼图数*5 - 侵蚀惩罚(≥70:-12,≥45:-6)，**封顶 90**（永远可能失败）。
+  成功：写 gx_tamed（state=驾驭中, erosion_rate=极低），并立即侵蚀 +riskWeight/3；失败：反噬 erosion + riskWeight（可被道具减免）。
+  **同时驾驭上限 MAX_ACTIVE_TAMED=6**（凑齐三对拼图需 6 只，满则须先封存）；同一只诡异不可重复驾驭。
+  riskWeight：D10/C14/B18/A24/S30。
+- `exertGhost`（动用力量）：use_count+1、power_level=1+uc/3、**侵蚀增速升档**（极低→低→中→高→极高，永不可逆）、立即侵蚀=2+tamedErosionOfRate。
+- `sealGhost` 封存/唤醒；`puzzleOf` 拼图（3 对：火↔影/时↔梦/血↔雾）；`tamedList` 驭诡页数据。
+- `balanceOf` 已把 **驾驭中** 的诡异并入统一制衡/侵蚀增速（与诡物同口径），并加拼图加成 restrainTotal=restrain+puzzleDone；
+  返回新增 tamedCount/puzzleDone（老字段保留）。
+- 副本 `GxDomainService.tame()`（需 deduced 且未 tamed）：成功 outcome=「驾驭成功」+ 半额诡币；失败 outcome=「驾驭失败」；写 state.tamed 并在 compactState 暴露。
+  view() 在已破译未驾驭时返回 `tameInfo`（name/element/risk/ability/taboo/baseRate）与 `assists`（仓库驭鬼辅助）。
+
+### 接口 / 前端
+- GxController：GET `/api/gx/tamed`、GET `/api/gx/tamed/puzzle`、POST `/api/gx/tamed/seal`、POST `/api/gx/tamed/exert`。
+- GxDomainController：POST `/api/gx/domain/tame`（assistIds[]）；api/gx.js 同步封装。
+- 新页 `components/TamePage.vue`（导航「驭诡」）：灵异拼图面板 + 驾驭中卡片（动用力量/封存）+ 封存区 + 辅助道具说明 + 动用力量二次确认。
+- App.vue 加 view 'tame' 到 SECT_VIEWS；SectNav 加「驭诡」；DomainPage 加「尝试驾驭」按钮+驾驭弹层（勾选道具/成功率预览/失败警告）；结局印章支持 驾驭成功/驾驭失败。
+- BasePage 商店分类加「驭鬼辅助」，仓库里该分类显示「驾驭时使用」（不在据点直接使用，副本驾驭时消耗）。
+
+### 验证记录
+- 后端 `mvnw compile`、前端 `npm run build`（50 modules）通过；运行中后端 devtools 自动热重启加载。
+- 端到端：带 2 道具驾驭成功（34+18+25=77%）、道具扣 0、得 40 诡币；无道具账号走失败路径（结局「驾驭失败」，侵蚀 +14）；exert 后增速 极低→低；火+影拼图点亮 1/3、平衡转稳定；6 只满员后驾驭被拒。
+- 注册接口需要验证码：测试账号直接 `INSERT login_db.user`（密码 MD5 e10adc3949ba59abbe56e057f20f883e）；测试后清理干净。
+
+## 【2026-12-18 新增】探索鬼域页面（explore）
+用户要求：分三部分——①可探索鬼域（低阶诡异、破规则契约收服、风险低）②中立特殊鬼域·鬼当铺（提出所求→对等价值任务→生死交易、无善意）③禁忌高危鬼域（高风险高回报）。世界观遵循《神秘复苏》：诡异无法消灭，交易只有生死博弈。
+
+### 数据库（sql/gx_db.sql，start.bat 自动施用，均幂等）
+- 新表 `gx_realm`（探索鬼域目录）：code/name/zone(explore|pawn|taboo)/risk_level/icon/location/ghost_desc/ghost_count/intro/rule_hint/contract_hint/reward_desc/commission_id/sort/status。种子 10 条：explore 5（R-01~05 关联低阶委托）、pawn 1（R-06 鬼当铺，commission_id=NULL）、taboo 4（R-07~10 关联 S/A 委托）。
+- 新表 `gx_pawn_wish`（鬼当铺所求清单）：code/name/category(线索|契机|灵异物品)/value_level(低|中|高|极高)/icon/description/task_title/task_desc/task_risk/coin_cost/erosion_cost/default_erosion/reward/sort。种子 4 条 W-01~04，**价值越高→任务难度越高、定金/侵蚀/违约代价越大**。
+- 新表 `gx_pawn_trade`（交易记录）：username/wish_code/wish_name/category/value_level/icon/task_*/coin_cost/erosion_cost/default_erosion/reward/status(待履约|已完成|已违约)/create_time/finish_time。演示：admin 一笔 W-02 待履约单。
+
+### 后端
+- 新实体/Mapper：`entity/GxRealm.java`、`GxPawnWish.java`、`GxPawnTrade.java` + 对应 `mapper/Gx*Mapper.java`（@Mapper）。
+- 新目录 `domain/GxRealmKeys.java`：`keyForRealm()` 把鬼域映射到副本 domain key（关键词顺序同 GxDomainTemplates.keyForCommission），用于判断"契约收服"状态。
+- `GxService` 注入 3 个新 Mapper，新增：`realmsOverview(username)`（按三分区返回 + wishes + trades + ongoingCommissionIds + coins/erosion；attempted/cleared 由委托历史推导，contracted 由已驾驭 tamed 的 ghostKey 推导）；`pawnRequest`（校验诡币定金、同所求不可重复待履约、扣定金、写记录、生成待履约单）；`pawnSettle`（完成=侵蚀+erosion_cost、返还定金×2；违约=侵蚀+default_erosion、定金不退）。复用 addCoin/applyErosion/writeRecord。
+- `GxController` 新增接口：GET `/api/gx/realms`；POST `/api/gx/pawn/request`（body username,wishCode）；POST `/api/gx/pawn/settle`（body username,tradeId,complete）。
+
+### 前端
+- `api/gx.js` 加 gxRealms/gxPawnRequest/gxPawnSettle。
+- 新组件 `components/ExplorePage.vue`：三分区标签切换；可探索/禁忌卡片（规则提示+契约说明+回报+状态徽标+进入按钮）；鬼当铺所求清单→详情弹层（对等任务+代价条款+世界观警告）→我的交易（履约/违约）；禁忌进入二次确认；进入副本复用 inject('enterDomain')，先用 ongoingCommissionIds 判断是否需 gxAcceptCommission 再 gxDomainEnter。
+- `App.vue` 加 view 'explore' 与 SECT_VIEWS；`SectNav.vue` 加「探索」入口（置于委托之后）。
+- CSS：分区标签/导语/卡片/所求网格/交易列表样式在组件 scoped；额外补 `.gx-risk-特`（鬼当铺风险徽标）于组件内。
+
+### 验证记录
+- 后端 `mvnw compile` 通过、前端 `npm run build` 通过（52 modules）；运行中后端 devtools 热重启自动加载。
+- SQL 施用幂等无报错：realm=10（5/1/4）、wish=4、trade=1（admin 演示）。
+- 端到端（临时账号，已清理）：提出所求生成对等任务（W-01「取墨」D）、重复提出被拒、诡币不足被拒；履约侵蚀+2/返还定金×2/重复结算被拒；违约侵蚀+14/定金不退；进入探索未接取被拦、接取后进副本成功、attempted=true、ongoing 正确。
+- 关键约定：新增鬼域=加 `gx_realm` 种子（zone 决定分区，commission_id 关联委托进入副本）；新增所求=加 `gx_pawn_wish` 种子（价值→任务难度/代价正相关）；改状态标记逻辑在 `GxService.realmsOverview`。

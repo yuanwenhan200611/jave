@@ -47,8 +47,22 @@
       @logout="handleLogout"
     />
 
+    <ExplorePage
+      v-else-if="view === 'explore'"
+      :username="currentUser"
+      @nav="goSect"
+      @logout="handleLogout"
+    />
+
     <RelicPage
       v-else-if="view === 'relic'"
+      :username="currentUser"
+      @nav="goSect"
+      @logout="handleLogout"
+    />
+
+    <TamePage
+      v-else-if="view === 'tame'"
       :username="currentUser"
       @nav="goSect"
       @logout="handleLogout"
@@ -103,7 +117,9 @@ import AdminLoginForm from './components/AdminLoginForm.vue'
 import AdminPage from './components/AdminPage.vue'
 import SearchPage from './components/SearchPage.vue'
 import MissionPage from './components/MissionPage.vue'
+import ExplorePage from './components/ExplorePage.vue'
 import RelicPage from './components/RelicPage.vue'
+import TamePage from './components/TamePage.vue'
 import ArchivePage from './components/ArchivePage.vue'
 import BasePage from './components/BasePage.vue'
 import StatePage from './components/StatePage.vue'
@@ -115,7 +131,7 @@ import { gxStatus } from './api/gx'
 
 const { showToast } = useToast()
 
-// 视图状态机：'login' | 'register' | 'adminLogin' | 'admin' | 'search' | 'mission' | 'relic' | 'archive' | 'base' | 'status' | 'settings'
+// 视图状态机：'login' | 'register' | 'adminLogin' | 'admin' | 'search' | 'mission' | 'explore' | 'relic' | 'tame' | 'archive' | 'base' | 'status' | 'settings'
 // 主页面沿用 view 状态机切换（未引入 vue-router）
 const view = ref('login')
 // 「记住编号」只记住用户名：下次打开登录页自动回填，但不自动登录
@@ -126,7 +142,7 @@ const adminName = ref('')
 const activeInstanceId = ref(null)
 
 /** 登录后的主页面共用全宽面板样式 */
-const SECT_VIEWS = ['search', 'mission', 'relic', 'archive', 'base', 'status', 'settings']
+const SECT_VIEWS = ['search', 'mission', 'explore', 'relic', 'tame', 'archive', 'base', 'status', 'settings']
 const isSectView = computed(() => SECT_VIEWS.includes(view.value))
 // 鬼域副本同样全宽、无品牌栏
 const isDomainView = computed(() => view.value === 'domain')

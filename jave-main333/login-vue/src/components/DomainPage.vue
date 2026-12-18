@@ -28,6 +28,13 @@
 
     <p v-if="notice" class="dom-notice" :class="{ danger: notice.includes('侵蚀') || notice.includes('⚠') }">{{ notice }}</p>
 
+    <!-- 鬼域前言：进入时交代本委托的诡异背景 -->
+    <section v-if="ghostName" class="dom-intro">
+      <span class="dom-intro-tag">诡异档案 · {{ ghostName }}</span>
+      <p>{{ intro }}</p>
+      <span class="dom-intro-tip">线索板中标红的为关键线索，指向本局真实规则；其余线索可能相互矛盾。</span>
+    </section>
+
     <div class="dom-body">
       <!-- 左：图形化场景地图 -->
       <section class="dom-map-wrap">
@@ -121,6 +128,9 @@
             <button type="button" class="branch-btn b-contain" :disabled="busy || !state.deduced" @click="confirmBranch('contain')">
               <b>收容诡物</b><span>{{ state.deduced ? '利用制衡完成封印 · 高回报' : '需先破译规则' }}</span>
             </button>
+            <button type="button" class="branch-btn b-tame" :disabled="busy || !canTame" @click="openTame">
+              <b>尝试驾驭</b><span>{{ tameHintText }}</span>
+            </button>
             <button type="button" class="branch-btn b-trade" :disabled="busy || state.traded || anchors < 1" @click="confirmBranch('trade')">
               <b>诡异交易</b><span>{{ state.traded ? '本次已交易' : (anchors < 1 ? '需要锚点' : '以锚点换力量 · 极高反噬') }}</span>
             </button>
@@ -161,6 +171,41 @@
         </div>
       </div>
     </div>
+
+    <!-- 驾驭诡异弹层 -->
+    <div v-if="showTame" class="gx-overlay" @click.self="showTame = false">
+      <div class="gx-modal tame-modal">
+        <button class="gx-modal-close" @click="showTame = false">×</button>
+        <div class="classified-mark">高风险 · 独立判定</div>
+        <h3>驾驭「{{ tameInfo?.name }}」</h3>
+        <p class="tame-desc">{{ tameInfo?.ability }}</p>
+        <dl class="gx-desc">
+          <dt>属性</dt><dd>{{ tameInfo?.element }} · {{ tameInfo?.risk }} 级</dd>
+          <dt>禁忌</dt><dd>{{ tameInfo?.taboo }}</dd>
+        </dl>
+        <div class="tame-rate">
+          <span>基础成功率</span>
+          <b>{{ previewRate }}%</b>
+          <small v-if="selectedAssists.length">（基础 {{ tameInfo?.baseRate }}% + 道具 {{ assistsBonus }}%）</small>
+          <small v-else>（失败概率很大，可消耗道具提升胜算）</small>
+        </div>
+        <div v-if="assists.length" class="tame-assists">
+          <p class="tame-assists-title">可消耗的驭鬼辅助（各消耗 1）</p>
+          <label v-for="a in assists" :key="a.id" class="assist-opt" :class="{ on: selectedAssists.includes(a.id) }">
+            <input type="checkbox" :value="a.id" v-model="selectedAssists" />
+            <span class="assist-opt-icon">{{ a.icon }}</span>
+            <span class="assist-opt-name">{{ a.name }} <em>×{{ a.quantity }}</em></span>
+            <span class="assist-opt-bonus">+{{ assistBonusOf(a.name) }}%</span>
+          </label>
+        </div>
+        <p v-else class="tame-no-assist">仓库中暂无王小明稳定器 / 鬼当铺鬼墨，可在据点采购。</p>
+        <p class="tame-fail-note">失败将遭到诡异反噬：侵蚀大幅上升，恐触发鬼化。成功则收服该诡异，代价同样不轻。</p>
+        <div class="gx-modal-actions">
+          <button type="button" class="gx-btn" @click="showTame = false">再想想</button>
+          <button type="button" class="gx-btn gx-btn-primary" :disabled="busy" @click="doTame">确认驾驭（{{ previewRate }}%）</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -169,20 +214,23 @@ import { computed, ref } from 'vue'
 import { useToast } from '../composables/useToast'
 import {
   gxDomainView, gxDomainMove, gxDomainSearch, gxDomainDeduce,
-  gxDomainRewind, gxDomainTrade, gxDomainContain, gxDomainEvacuate, gxDomainSurrender
+  gxDomainRewind, gxDomainTrade, gxDomainContain, gxDomainEvacuate, gxDomainSurrender,
+  gxDomainTame
 } from '../api/gx'
 
 const props = defineProps({ username: { type: String, required: true }, instanceId: { type: [Number, String], required: true } })
 const emit = defineEmits(['back'])
 const { showToast } = useToast()
 
-const data = ref({ instance: {}, scenes: [], clues: [], state: {}, balance: {}, erosion: 0, anchors: 0, worldLevel: 1 })
+const data = ref({ instance: {}, scenes: [], clues: [], state: {}, balance: {}, erosion: 0, anchors: 0, worldLevel: 1, ghostName: '', intro: '', tameInfo: null, assists: [] })
 const notice = ref('')
 const busy = ref(false)
 const pending = ref(null)
 const pendingAction = ref(null)
 
 const ins = computed(() => data.value.instance || {})
+const ghostName = computed(() => data.value.ghostName || '')
+const intro = computed(() => data.value.intro || '')
 const scenes = computed(() => data.value.scenes || [])
 const clues = computed(() => data.value.clues || [])
 const state = computed(() => data.value.state || {})
@@ -191,8 +239,11 @@ const anchors = computed(() => data.value.anchors || 0)
 const worldLevel = computed(() => data.value.worldLevel || 1)
 const events = computed(() => (state.value.events || []).slice(-12).reverse())
 const ruleOptions = computed(() => state.value.ruleOptions || [])
+const tameInfo = computed(() => data.value.tameInfo || null)
+const assists = computed(() => (data.value.assists || []).filter(a => (a.quantity || 0) > 0))
 const eroLevel = computed(() => erosion.value >= 70 ? 'high' : erosion.value >= 45 ? 'mid' : 'low')
 const isEnded = computed(() => ins.value.status && ins.value.status !== '进行中')
+const canTame = computed(() => !isEnded.value && state.value.deduced && !state.value.tamed && !!tameInfo.value)
 const currentScene = computed(() => scenes.value.find(s => s.current) || null)
 
 // 地图布局参数
@@ -297,6 +348,37 @@ function execBranch() {
   doAction(a)
 }
 
+// ---- 驾驭诡异 ----
+const showTame = ref(false)
+const selectedAssists = ref([])
+const tameHintText = computed(() => {
+  if (state.value.tamed) return '本次已尝试驾驭'
+  if (!state.value.deduced) return '需先破译规则'
+  return `驾驭本源诡异 · 成功率 ${tameInfo.value?.baseRate ?? 0}%`
+})
+const assistBonusOf = (name) => name?.includes('鬼墨') ? 25 : name?.includes('稳定器') ? 18 : 0
+const assistsBonus = computed(() =>
+  (assists.value || []).filter(a => selectedAssists.value.includes(a.id))
+    .reduce((s, a) => s + assistBonusOf(a.name), 0))
+const previewRate = computed(() => Math.min(90, (tameInfo.value?.baseRate ?? 0) + assistsBonus.value))
+
+function openTame() {
+  if (!canTame.value) return
+  selectedAssists.value = []
+  showTame.value = true
+}
+async function doTame() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const res = await gxDomainTame(props.username, props.instanceId, selectedAssists.value)
+    data.value = res
+    notice.value = res.notice || ''
+    showTame.value = false
+    if (isEnded.value) showToast('调查已结算：' + ins.value.status)
+  } catch (e) { showToast(e.message) } finally { busy.value = false }
+}
+
 function leave() { emit('back') }
 
 refresh()
@@ -330,6 +412,12 @@ refresh()
 
 .dom-notice { margin: 10px 24px 0; padding: 8px 14px; border: 1px solid var(--border); border-left: 2px solid var(--primary); font-size: 12px; color: var(--text-soft); background: rgba(255,255,255,.02); }
 .dom-notice.danger { border-left-color: var(--blood); color: var(--blood-soft); }
+
+/* 鬼域前言 */
+.dom-intro { margin: 12px 24px 0; padding: 12px 16px; max-width: 1400px; border: 1px solid var(--border); border-left: 2px solid var(--primary); background: rgba(255,255,255,.015); }
+.dom-intro-tag { font-size: 10px; letter-spacing: 1px; color: var(--primary); }
+.dom-intro p { font-size: 12px; line-height: 1.8; color: var(--text-soft); margin-top: 6px; }
+.dom-intro-tip { display: block; font-size: 10px; line-height: 1.6; color: var(--text-dim); margin-top: 8px; }
 
 .dom-body { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; padding: 16px 24px; max-width: 1400px; margin: 0 auto; }
 @media (max-width: 980px) { .dom-body { grid-template-columns: 1fr; } }
@@ -371,7 +459,8 @@ refresh()
 .dom-empty { font-size: 11px; color: var(--text-dim); line-height: 1.7; padding: 8px 0; }
 .clue-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .clue-item { padding: 9px 11px; border: 1px solid var(--border); border-left: 2px solid var(--primary); background: rgba(0,0,0,.15); }
-.clue-item.key { border-left-color: var(--blood-soft); }
+.clue-item.key { border-left-color: var(--blood-soft); background: rgba(143,53,64,.08); }
+.clue-item.key::after { content: "关键"; float: right; font-size: 9px; letter-spacing: 1px; color: var(--blood-soft); border: 1px solid var(--blood); padding: 0 4px; border-radius: 2px; }
 .clue-kind { font-size: 9px; letter-spacing: 1px; color: var(--text-dim); border: 1px solid var(--border); padding: 1px 5px; margin-right: 7px; }
 .clue-item strong { font-size: 12px; color: var(--text); }
 .clue-item p { font-size: 11px; color: var(--text-soft); margin-top: 5px; line-height: 1.6; }
@@ -392,16 +481,39 @@ refresh()
 .branch-btn:disabled { opacity: .4; cursor: not-allowed; }
 .branch-btn b { font-size: 12px; font-weight: 600; }
 .branch-btn span { font-size: 10px; color: var(--text-dim); }
+.b-evac b { color: #ffffff; }
 .b-contain b { color: var(--success); }
+.b-tame b { color: var(--risk-b); }
 .b-trade b { color: var(--blood-soft); }
 .b-rewind b { color: var(--cool-soft); }
+
+/* 驾驭弹层 */
+.tame-modal { position: relative; max-width: 460px; }
+.tame-modal h3 { font-size: 15px; color: var(--text); margin: 10px 0 6px; }
+.tame-desc { font-size: 12px; color: var(--text-soft); line-height: 1.7; margin-bottom: 10px; }
+.tame-rate { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-left: 2px solid var(--risk-b); background: rgba(255,255,255,.02); }
+.tame-rate > span { font-size: 11px; color: var(--text-dim); }
+.tame-rate b { font-size: 20px; color: var(--risk-b); }
+.tame-rate small { font-size: 10px; color: var(--text-dim); }
+.tame-assists { margin-top: 10px; }
+.tame-assists-title { font-size: 11px; color: var(--text-dim); margin-bottom: 7px; }
+.assist-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--border); border-radius: 2px; cursor: pointer; font-size: 12px; color: var(--text-soft); user-select: none; }
+.assist-opt.on { border-color: var(--risk-b); background: rgba(189,138,86,.07); }
+.assist-opt input { accent-color: var(--risk-b); }
+.assist-opt-icon { font-size: 15px; }
+.assist-opt-name { flex: 1; }
+.assist-opt-name em { font-style: normal; color: var(--text-dim); font-size: 11px; }
+.assist-opt-bonus { color: var(--success); font-size: 11px; font-weight: 600; }
+.tame-no-assist { font-size: 11px; color: var(--text-dim); margin: 10px 0; line-height: 1.6; }
+.tame-fail-note { margin-top: 12px; font-size: 10px; color: var(--blood-soft); line-height: 1.7; }
 
 /* 结局弹层 */
 .ending-overlay { z-index: 60; }
 .ending-modal { position: relative; text-align: center; }
 .ending-stamp { display: inline-block; padding: 4px 16px; border: 2px solid var(--blood); color: var(--blood-soft); font-size: 18px; letter-spacing: 6px; transform: rotate(-6deg); margin-bottom: 12px; }
-.stamp-收容成功 { border-color: var(--success); color: var(--success); }
+.stamp-收容成功, .stamp-驾驭成功 { border-color: var(--success); color: var(--success); }
 .stamp-撤离 { border-color: var(--primary); color: var(--text-soft); }
+.stamp-驾驭失败 { border-color: var(--risk-b); color: var(--risk-b); }
 .ending-note { font-size: 13px; color: var(--text-soft); line-height: 1.7; }
 .ending-stats { display: flex; justify-content: center; gap: 28px; margin: 20px 0; }
 .ending-stats div { display: flex; flex-direction: column; gap: 4px; }

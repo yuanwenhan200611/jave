@@ -19,6 +19,7 @@ import java.util.Map;
  *   POST /api/gx/domain/rewind      意识锚点回溯
  *   POST /api/gx/domain/trade       隐藏诡异交易
  *   POST /api/gx/domain/contain     收容诡物（需先破译）
+ *   POST /api/gx/domain/tame        驾驭本源诡异（需先破译，可用驭鬼辅助道具）
  *   POST /api/gx/domain/evacuate    安全撤离
  *   POST /api/gx/domain/surrender   主动触犯规则（死亡判定）
  *   GET  /api/gx/domain/history     我的副本履历
@@ -103,6 +104,23 @@ public class GxDomainController {
     public Result<Map<String, Object>> contain(@RequestBody Map<String, Object> body) {
         try {
             return Result.ok(service.contain(str(body.get("username")), longVal(body.get("instanceId"))));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @PostMapping("/tame")
+    public Result<Map<String, Object>> tame(@RequestBody Map<String, Object> body) {
+        try {
+            Object raw = body.get("assistIds");
+            java.util.List<Long> assistIds = new java.util.ArrayList<>();
+            if (raw instanceof java.util.List) {
+                for (Object o : (java.util.List<?>) raw) {
+                    try { assistIds.add(Long.valueOf(String.valueOf(o))); } catch (NumberFormatException ignored) { }
+                }
+            }
+            return Result.ok(service.tame(str(body.get("username")),
+                    longVal(body.get("instanceId")), assistIds));
         } catch (IllegalArgumentException e) {
             return Result.error(e.getMessage());
         }

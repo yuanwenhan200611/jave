@@ -30,8 +30,10 @@ public class GxDomainService {
     private static final Logger log = LoggerFactory.getLogger(GxDomainService.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Random RND = new Random();
-    /** 规则措辞微调：每局替换的干扰词，制造"似曾相识却不一样"的压迫感 */
-    private static final List<String> TWEAKS = List.of("立刻", "马上", "第一时间", "千万不要", "务必");
+    /** 规则措辞微调：只做同义强调替换，绝不改变规则语义（保证线索与规则连贯） */
+    private static final List<String> TWEAKS = List.of("立刻", "马上", "第一时间", "务必");
+    /** 规则本身没有可替换词时，加一个中性前缀制造"似曾相识却不一样"的压迫感 */
+    private static final List<String> NEUTRAL_PREFIX = List.of("记住：", "档案记载：", "幸存者称：");
 
     private final GxInstanceMapper instanceMapper;
     private final GxClueMapper clueMapper;
@@ -115,10 +117,17 @@ public class GxDomainService {
         String key = GxDomainTemplates.keyForCommission(c);
         Domain d = GxDomainTemplates.get(key);
 
-        // --- 每局随机化：洗牌规则顺序 + 随机真实规则 + 措辞微调 ---
-        List<String> shuffled = new ArrayList<>(d.rules);
-        Collections.shuffle(shuffled, RND);
-        int trueIdx = RND.nextInt(shuffled.size());
+        // --- 每局随机化：随机真实规则 + 洗牌展示顺序 + 措辞微调 ---
+        // 关键：线索的 ruleIdx 指向模板 rules 的原始下标，所以先定 trueOrig（原始下标），
+        // 再洗牌出一个展示顺序，trueIdx 是真实规则在展示顺序里的位置。
+        // 搜证时只有 ruleIdx == trueOrig 的线索才是关键线索，保证线索与规则严格连贯。
+        int trueOrig = RND.nextInt(d.rules.size());
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < d.rules.size(); i++) order.add(i);
+        Collections.shuffle(order, RND);
+        List<String> shuffled = new ArrayList<>();
+        for (int oi : order) shuffled.add(d.rules.get(oi));
+        int trueIdx = order.indexOf(trueOrig);
         String tweaked = tweak(shuffled.get(trueIdx));
         shuffled.set(trueIdx, tweaked);
 
@@ -130,11 +139,13 @@ public class GxDomainService {
         state.put("revealed", revealFrom("s1", d));
         state.put("ruleOptions", shuffled);
         state.put("trueIdx", trueIdx);
+        state.put("trueOrig", trueOrig);
         state.put("trueRule", tweaked);
         state.put("deduced", false);
         state.put("deduceTries", 0);
         state.put("traded", false);
         state.put("contained", false);
+        state.put("tamed", false);
         state.put("events", new ArrayList<>(List.of("进入鬼域：" + d.intro)));
 
         GxInstance ins = new GxInstance();
@@ -163,12 +174,17 @@ public class GxDomainService {
         return view(ins.getId(), null);
     }
 
-    /** 措辞微调：把其中一个高频词替换为随机变体，避免与上局逐字相同 */
+    /** 措辞微调：同义强调词替换 / 中性前缀，绝不反转规则语义 */
     private String tweak(String rule) {
-        String w = TWEAKS.get(RND.nextInt(TWEAKS.size()));
-        if (rule.contains("立刻")) return rule.replace("立刻", w);
-        if (rule.contains("马上")) return rule.replace("马上", w);
-        return w + "——" + rule;
+        if (rule.contains("立刻")) {
+            String w = TWEAKS.get(RND.nextInt(TWEAKS.size()));
+            return rule.replace("立刻", w);
+        }
+        if (rule.contains("马上")) {
+            String w = TWEAKS.get(RND.nextInt(TWEAKS.size()));
+            return rule.replace("马上", w);
+        }
+        return NEUTRAL_PREFIX.get(RND.nextInt(NEUTRAL_PREFIX.size())) + rule;
     }
 
     private List<String> revealFrom(String current, Domain d) {
@@ -213,6 +229,21 @@ public class GxDomainService {
         data.put("balance", gx.balanceOf(ins.getUsername()));
         data.put("worldLevel", worldLevelOf(ins.getUsername()));
         data.put("ghostified", ghostified);
+        // 已破译且尚未驾驭时，附带可驾驭诡异预览（名称/属性/基础成功率）
+        if (Boolean.TRUE.equals(state.get("deduced")) && !Boolean.TRUE.equals(state.get("tamed"))) {
+            com.fenglin.springboottest.domain.GxTameCatalog.Ghost gh =
+                    com.fenglin.springboottest.domain.GxTameCatalog.get(ins.getDomainKey());
+            Map<String, Object> tameInfo = new LinkedHashMap<>();
+            tameInfo.put("name", gh.name);
+            tameInfo.put("element", gh.element);
+            tameInfo.put("risk", gh.risk);
+            tameInfo.put("ability", gh.ability);
+            tameInfo.put("taboo", gh.taboo);
+            tameInfo.put("icon", gh.icon);
+            tameInfo.put("baseRate", gh.baseRate);
+            data.put("tameInfo", tameInfo);
+        }
+        data.put("assists", gx.tamedList(ins.getUsername()).get("assists"));
         if (notice != null) data.put("notice", notice);
         return data;
     }
@@ -255,6 +286,7 @@ public class GxDomainService {
         m.put("deduceTries", state.getOrDefault("deduceTries", 0));
         m.put("traded", state.getOrDefault("traded", false));
         m.put("contained", state.getOrDefault("contained", false));
+        m.put("tamed", state.getOrDefault("tamed", false));
         m.put("events", state.get("events"));
         return m;
     }
@@ -359,6 +391,8 @@ public class GxDomainService {
         searched.add(cur.id);
         state.put("searched", searched);
         int found = 0;
+        // 本局真实规则的模板原始下标；只有指向它的线索才是关键线索（线索跟规则连贯）
+        int trueOrig = intOf(state, "trueOrig", -1);
         for (Clue clue : cur.clues) {
             GxClue row = new GxClue();
             row.setUsername(ins.getUsername());
@@ -367,7 +401,7 @@ public class GxDomainService {
             row.setKind(clue.kind);
             row.setTitle(clue.title);
             row.setContent(clue.content);
-            row.setKeyClue(clue.ruleIdx >= 0 ? 1 : 0);
+            row.setKeyClue(trueOrig >= 0 && clue.ruleIdx == trueOrig ? 1 : 0);
             row.setCreateTime(LocalDateTime.now());
             try {
                 clueMapper.insert(row);
@@ -500,6 +534,49 @@ public class GxDomainService {
         boolean died = gx.currentErosion(ins.getUsername()) >= 100;
         if (died) settleGhostify(ins, state);
         return view(instanceId, "收容成功：获得 " + reward + " 诡币与「" + d.relicName + "」。" + (died ? " 但侵蚀已满，意识消散……" : ""));
+    }
+
+    /** 驾驭诡异：破译规则后的一次独立豪赌，成功率低、失败反噬凶猛。
+     *  可消耗仓库中的王小明稳定器 / 鬼当铺鬼墨提升成功率；成功产出驾驭诡异。 */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> tame(String username, Long instanceId, List<Long> assistIds) {
+        GxInstance ins = requireInstance(instanceId);
+        ensureOwned(ins, username);
+        ensurePlaying(ins);
+        Map<String, Object> state = parseState(ins.getSceneState());
+        if (!Boolean.TRUE.equals(state.get("deduced"))) {
+            throw new IllegalArgumentException("尚未破译杀人规则，无法驾驭本源诡异");
+        }
+        if (Boolean.TRUE.equals(state.get("tamed"))) {
+            throw new IllegalArgumentException("本次探索已经尝试过驾驭");
+        }
+
+        Map<String, Object> result = gx.tameGhost(ins.getUsername(), ins.getDomainKey(), assistIds);
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        boolean ghostified = Boolean.TRUE.equals(result.get("ghostified"));
+        int erosionDelta = (Integer) result.get("erosionDelta");
+        ins.setErosionGain((ins.getErosionGain() == null ? 0 : ins.getErosionGain()) + erosionDelta);
+        state.put("tamed", true);
+
+        String event = (String) result.get("message");
+        if (ghostified) {
+            settleGhostify(ins, state);
+            event += "；侵蚀满值，意识消散……";
+        } else if (success) {
+            GxCommission c = commissionMapper.selectById(ins.getCommissionId());
+            int reward = c != null && c.getRewardCoins() != null ? Math.max(40, c.getRewardCoins() / 2) : 60;
+            gx.applyCoins(ins.getUsername(), reward);
+            settleCommission(ins, "驾驭成功",
+                    event + " 获得 " + reward + " 诡币。真实规则：" + ins.getTrueRule());
+            event += " 获得 " + reward + " 诡币。";
+        } else {
+            settleCommission(ins, "驾驭失败",
+                    event + " 侵蚀 +" + erosionDelta + "%。真实规则：" + ins.getTrueRule());
+        }
+        pushEvent(state, event);
+        save(ins, state);
+        return view(instanceId, event);
     }
 
     /** 安全撤离：避开规则直接离开，少量档案奖励 */

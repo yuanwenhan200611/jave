@@ -81,6 +81,20 @@ export function gxRelicDetail(username, id) {
   return request(`/api/gx/relic/${id}?username=${encodeURIComponent(username)}`)
 }
 
+// ==================== 驭诡页 ====================
+export function gxTamed(username) {
+  return request(`/api/gx/tamed?username=${encodeURIComponent(username)}`)
+}
+export function gxPuzzle(username) {
+  return request(`/api/gx/tamed/puzzle?username=${encodeURIComponent(username)}`)
+}
+export function gxSealGhost(username, tamedId, state) {
+  return request('/api/gx/tamed/seal', { method: 'POST', body: { username, tamedId, state } })
+}
+export function gxExertGhost(username, tamedId) {
+  return request('/api/gx/tamed/exert', { method: 'POST', body: { username, tamedId } })
+}
+
 // ==================== 档案页 ====================
 export function gxArchives({ username, category, flag } = {}) {
   const p = new URLSearchParams({ username })
@@ -148,6 +162,9 @@ export function gxDomainTrade(username, instanceId) {
 export function gxDomainContain(username, instanceId) {
   return request('/api/gx/domain/contain', { method: 'POST', body: { username, instanceId } })
 }
+export function gxDomainTame(username, instanceId, assistIds = []) {
+  return request('/api/gx/domain/tame', { method: 'POST', body: { username, instanceId, assistIds } })
+}
 export function gxDomainEvacuate(username, instanceId) {
   return request('/api/gx/domain/evacuate', { method: 'POST', body: { username, instanceId } })
 }
@@ -156,4 +173,15 @@ export function gxDomainSurrender(username, instanceId) {
 }
 export function gxDomainHistory(username) {
   return request(`/api/gx/domain/history?username=${encodeURIComponent(username)}`)
+}
+
+// ==================== 探索鬼域页 ====================
+export function gxRealms(username) {
+  return request(`/api/gx/realms?username=${encodeURIComponent(username)}`)
+}
+export function gxPawnRequest(username, wishCode) {
+  return request('/api/gx/pawn/request', { method: 'POST', body: { username, wishCode } })
+}
+export function gxPawnSettle(username, tradeId, complete) {
+  return request('/api/gx/pawn/settle', { method: 'POST', body: { username, tradeId, complete } })
 }

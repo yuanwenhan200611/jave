@@ -37,7 +37,9 @@ const openAdmin = inject('openAdmin', () => {})
 const navItems = [
   { key: 'search', label: '检索' },
   { key: 'mission', label: '委托' },
+  { key: 'explore', label: '探索' },
   { key: 'relic', label: '诡物' },
+  { key: 'tame', label: '驭诡' },
   { key: 'archive', label: '档案' },
   { key: 'settings', label: '设定' },
   { key: 'base', label: '据点' },

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.fenglin.springboottest.entity.*;
 import com.fenglin.springboottest.mapper.*;
+import com.fenglin.springboottest.domain.GxRealmKeys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,11 +30,14 @@ import java.util.stream.Collectors;
 public class GxService {
 
     private static final Logger log = LoggerFactory.getLogger(GxService.class);
+    private static final Random RND = new Random();
 
     /** 仓库容量上限（诡物携带上限） */
     public static final int RELIC_CAPACITY = 5;
     /** 同时可驾驭的诡物上限：多诡互相制衡 */
     public static final int MAX_ACTIVE_RELIC = 3;
+    /** 同时可驾驭的诡异上限：凑齐三对拼图需 6 只，满则须先封存 */
+    public static final int MAX_ACTIVE_TAMED = 6;
     /** 危险等级顺序 */
     private static final List<String> RISK_ORDER = List.of("D", "C", "B", "A", "S");
     /** 档案分类 */
@@ -51,28 +55,39 @@ public class GxService {
     private final GxCommissionMapper commissionMapper;
     private final GxUserCommissionMapper userCommissionMapper;
     private final GxRelicMapper relicMapper;
+    private final GxTamedMapper tamedMapper;
     private final GxSupplyMapper supplyMapper;
     private final GxInventoryMapper inventoryMapper;
     private final GxFacilityMapper facilityMapper;
     private final GxStatusMapper statusMapper;
     private final GxRecordMapper recordMapper;
     private final GxSearchHistoryMapper searchHistoryMapper;
+    private final GxRealmMapper realmMapper;
+    private final GxPawnWishMapper pawnWishMapper;
+    private final GxPawnTradeMapper pawnTradeMapper;
 
     public GxService(GxCodexMapper codexMapper, GxCommissionMapper commissionMapper,
                      GxUserCommissionMapper userCommissionMapper, GxRelicMapper relicMapper,
+                     GxTamedMapper tamedMapper,
                      GxSupplyMapper supplyMapper, GxInventoryMapper inventoryMapper,
                      GxFacilityMapper facilityMapper, GxStatusMapper statusMapper,
-                     GxRecordMapper recordMapper, GxSearchHistoryMapper searchHistoryMapper) {
+                     GxRecordMapper recordMapper, GxSearchHistoryMapper searchHistoryMapper,
+                     GxRealmMapper realmMapper, GxPawnWishMapper pawnWishMapper,
+                     GxPawnTradeMapper pawnTradeMapper) {
         this.codexMapper = codexMapper;
         this.commissionMapper = commissionMapper;
         this.userCommissionMapper = userCommissionMapper;
         this.relicMapper = relicMapper;
+        this.tamedMapper = tamedMapper;
         this.supplyMapper = supplyMapper;
         this.inventoryMapper = inventoryMapper;
         this.facilityMapper = facilityMapper;
         this.statusMapper = statusMapper;
         this.recordMapper = recordMapper;
         this.searchHistoryMapper = searchHistoryMapper;
+        this.realmMapper = realmMapper;
+        this.pawnWishMapper = pawnWishMapper;
+        this.pawnTradeMapper = pawnTradeMapper;
     }
 
     // ==========================================================
@@ -472,6 +487,477 @@ public class GxService {
     }
 
     // ==========================================================
+    //  三·附 探索鬼域：三分区目录 / 鬼当铺交易
+    // ==========================================================
+
+    /**
+     * 探索页总览：按三个分区返回鬼域目录、鬼当铺所求清单、我的交易记录。
+     * 每个鬼域附带 attempt/cleared（是否曾进入/契约收服），由委托历史推导。
+     */
+    public Map<String, Object> realmsOverview(String username) {
+        String name = requireUser(username);
+        GxStatus st = ensureStatus(name);
+
+        List<GxRealm> all = realmMapper.selectList(new LambdaQueryWrapper<GxRealm>()
+                .eq(GxRealm::getStatus, 1)
+                .orderByAsc(GxRealm::getZone).orderByAsc(GxRealm::getSort).orderByAsc(GxRealm::getId));
+
+        // 已完成/进行中的委托标题集合：用于标记"已探索/已契约收服"
+        List<GxUserCommission> ucs = userCommissionMapper.selectList(new LambdaQueryWrapper<GxUserCommission>()
+                .eq(GxUserCommission::getUsername, name));
+        Map<Long, String> commissionOutcome = new HashMap<>();
+        for (GxUserCommission uc : ucs) {
+            if (uc.getCommissionId() != null) {
+                String prev = commissionOutcome.get(uc.getCommissionId());
+                // 优先级：收容成功/驾驭成功 > 进行中 > 撤离/沦陷
+                if (prev == null || "撤离".equals(prev) || "沦陷".equals(prev)) {
+                    commissionOutcome.put(uc.getCommissionId(), uc.getOutcome());
+                }
+            }
+        }
+        // 已驾驭诡异对应的鬼域（契约已收服）
+        Set<String> tamedKeys = tamedMapper.selectList(new LambdaQueryWrapper<GxTamed>()
+                        .eq(GxTamed::getUsername, name)).stream()
+                .map(GxTamed::getGhostKey).filter(k -> k != null && !k.isBlank())
+                .collect(Collectors.toSet());
+
+        // 为鬼域补充展示字段（code 映射 domain key 前缀）
+        List<Map<String, Object>> explore = new ArrayList<>();
+        List<Map<String, Object>> pawn = new ArrayList<>();
+        List<Map<String, Object>> taboo = new ArrayList<>();
+        for (GxRealm r : all) {
+            Map<String, Object> m = realmToMap(r);
+            String outcome = r.getCommissionId() == null ? null : commissionOutcome.get(r.getCommissionId());
+            m.put("attempted", outcome != null && !"沦陷".equals(outcome));
+            m.put("cleared", "收容成功".equals(outcome) || "驾驭成功".equals(outcome));
+            // 契约收服状态：由对应 domain key（委托映射）判定
+            String key = GxRealmKeys.keyForRealm(r);
+            m.put("contracted", tamedKeys.contains(key));
+            if ("pawn".equals(r.getZone())) pawn.add(m);
+            else if ("taboo".equals(r.getZone())) taboo.add(m);
+            else explore.add(m);
+        }
+
+        // 鬼当铺所求清单（含"任务难度随价值匹配"提示）
+        List<GxPawnWish> wishes = pawnWishMapper.selectList(new LambdaQueryWrapper<GxPawnWish>()
+                .orderByAsc(GxPawnWish::getSort).orderByAsc(GxPawnWish::getId));
+        List<Map<String, Object>> wishList = wishes.stream().map(this::wishToMap).collect(Collectors.toList());
+
+        // 我的交易记录
+        List<GxPawnTrade> trades = pawnTradeMapper.selectList(new LambdaQueryWrapper<GxPawnTrade>()
+                .eq(GxPawnTrade::getUsername, name)
+                .orderByDesc(GxPawnTrade::getId));
+        List<Map<String, Object>> tradeList = trades.stream().map(this::tradeToMap).collect(Collectors.toList());
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("explore", explore);
+        data.put("pawn", pawn);
+        data.put("taboo", taboo);
+        data.put("wishes", wishList);
+        data.put("trades", tradeList);
+        // 进行中的委托 id：前端"进入探索"时据此判断是否需要先接取
+        List<Long> ongoingIds = ucs.stream()
+                .filter(uc -> "进行中".equals(uc.getOutcome()) && uc.getCommissionId() != null)
+                .map(GxUserCommission::getCommissionId).distinct().collect(Collectors.toList());
+        data.put("ongoingCommissionIds", ongoingIds);
+        data.put("coins", st.getCoins() == null ? 0 : st.getCoins());
+        data.put("erosion", st.getErosion() == null ? 0 : st.getErosion());
+        return data;
+    }
+
+    /** 提出所求：按所求之物的价值开出对等难度的任务，生成一张待履约交易单 */
+    @Transactional
+    public Map<String, Object> pawnRequest(String username, String wishCode) {
+        String name = requireUser(username);
+        if (wishCode == null || wishCode.isBlank()) throw new IllegalArgumentException("请选择所求之物");
+        GxPawnWish wish = pawnWishMapper.selectOne(new LambdaQueryWrapper<GxPawnWish>()
+                .eq(GxPawnWish::getCode, wishCode));
+        if (wish == null) throw new IllegalArgumentException("鬼当铺没有这件东西");
+
+        // 同一所求不可同时存在多张待履约单
+        Long dup = pawnTradeMapper.selectCount(new LambdaQueryWrapper<GxPawnTrade>()
+                .eq(GxPawnTrade::getUsername, name)
+                .eq(GxPawnTrade::getWishCode, wishCode)
+                .eq(GxPawnTrade::getStatus, "待履约"));
+        if (dup != null && dup > 0) throw new IllegalArgumentException("这笔交易尚待履约，先完成后再提所求");
+
+        GxStatus st = ensureStatus(name);
+        int coins = st.getCoins() == null ? 0 : st.getCoins();
+        int cost = wish.getCoinCost() == null ? 0 : wish.getCoinCost();
+        if (coins < cost) throw new IllegalArgumentException("诡币不足：这笔交易需先付 " + cost + " 诡币定金");
+
+        GxPawnTrade t = new GxPawnTrade();
+        t.setUsername(name);
+        t.setWishCode(wish.getCode());
+        t.setWishName(wish.getName());
+        t.setCategory(wish.getCategory());
+        t.setValueLevel(wish.getValueLevel());
+        t.setIcon(wish.getIcon());
+        t.setTaskTitle(wish.getTaskTitle());
+        t.setTaskDesc(wish.getTaskDesc());
+        t.setTaskRisk(wish.getTaskRisk());
+        t.setCoinCost(cost);
+        t.setErosionCost(wish.getErosionCost());
+        t.setDefaultErosion(wish.getDefaultErosion());
+        t.setReward(wish.getReward());
+        t.setStatus("待履约");
+        t.setCreateTime(LocalDateTime.now());
+        pawnTradeMapper.insert(t);
+
+        // 支付定金（鬼当铺先收钱，不存在善意）
+        addCoin(name, -cost);
+        writeRecord(name, "行动", "与鬼当铺达成交易：" + wish.getName(),
+                "对等任务「" + wish.getTaskTitle() + "」· 难度 " + wish.getTaskRisk() + " · 付定金 " + cost + " 诡币");
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("trade", tradeToMap(t));
+        data.put("coins", requireStatus(name).getCoins());
+        return data;
+    }
+
+    /** 履约结算：完成则付侵蚀代价换所求；违约则承受更重的侵蚀反噬 */
+    @Transactional
+    public Map<String, Object> pawnSettle(String username, Long tradeId, boolean complete) {
+        String name = requireUser(username);
+        if (tradeId == null) throw new IllegalArgumentException("缺少交易编号");
+        GxPawnTrade t = pawnTradeMapper.selectById(tradeId);
+        if (t == null || !name.equals(t.getUsername())) throw new IllegalArgumentException("交易记录不存在");
+        if (!"待履约".equals(t.getStatus())) throw new IllegalArgumentException("这笔交易已经结算过了");
+
+        int erosionDelta;
+        String status;
+        String detail;
+        if (complete) {
+            erosionDelta = t.getErosionCost() == null ? 2 : t.getErosionCost();
+            status = "已完成";
+            // 价值越高回报越丰厚：完成返还一笔诡币（含定金补偿），并给所求
+            int payback = (t.getCoinCost() == null ? 0 : t.getCoinCost()) * 2;
+            if (payback > 0) addCoin(name, payback);
+            detail = "履约完成，取得「" + t.getWishName() + "」，获 " + t.getReward()
+                    + "；侵蚀 +" + erosionDelta + "%。鬼当铺从不吃亏，你也付出了代价。";
+            writeRecord(name, "历程", "完成鬼当铺交易：" + t.getWishName(),
+                    "任务「" + t.getTaskTitle() + "」完成 · 侵蚀 +" + erosionDelta + "%");
+        } else {
+            erosionDelta = t.getDefaultErosion() == null ? 10 : t.getDefaultErosion();
+            status = "已违约";
+            detail = "违约反噬：侵蚀大幅上升 +" + erosionDelta + "%，定金不退。与鬼交易，逃不掉。";
+            writeRecord(name, "危机", "鬼当铺交易违约：" + t.getWishName(),
+                    "侵蚀 +" + erosionDelta + "%（违约）· 定金 " + (t.getCoinCost() == null ? 0 : t.getCoinCost()) + " 诡币损失");
+        }
+        int after = applyErosion(name, erosionDelta);
+        t.setStatus(status);
+        t.setFinishTime(LocalDateTime.now());
+        pawnTradeMapper.updateById(t);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("status", status);
+        data.put("detail", detail);
+        data.put("erosionDelta", erosionDelta);
+        data.put("erosion", after);
+        data.put("coins", requireStatus(name).getCoins());
+        data.put("trade", tradeToMap(t));
+        return data;
+    }
+
+    private Map<String, Object> realmToMap(GxRealm r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("code", r.getCode());
+        m.put("name", r.getName());
+        m.put("zone", r.getZone());
+        m.put("riskLevel", r.getRiskLevel());
+        m.put("icon", r.getIcon());
+        m.put("location", r.getLocation());
+        m.put("ghostDesc", r.getGhostDesc());
+        m.put("ghostCount", r.getGhostCount());
+        m.put("intro", r.getIntro());
+        m.put("ruleHint", r.getRuleHint());
+        m.put("contractHint", r.getContractHint());
+        m.put("rewardDesc", r.getRewardDesc());
+        m.put("commissionId", r.getCommissionId());
+        m.put("sort", r.getSort());
+        return m;
+    }
+
+    private Map<String, Object> wishToMap(GxPawnWish w) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", w.getCode());
+        m.put("name", w.getName());
+        m.put("category", w.getCategory());
+        m.put("valueLevel", w.getValueLevel());
+        m.put("icon", w.getIcon());
+        m.put("description", w.getDescription());
+        m.put("taskTitle", w.getTaskTitle());
+        m.put("taskDesc", w.getTaskDesc());
+        m.put("taskRisk", w.getTaskRisk());
+        m.put("coinCost", w.getCoinCost());
+        m.put("erosionCost", w.getErosionCost());
+        m.put("defaultErosion", w.getDefaultErosion());
+        m.put("reward", w.getReward());
+        return m;
+    }
+
+    private Map<String, Object> tradeToMap(GxPawnTrade t) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", t.getId());
+        m.put("wishCode", t.getWishCode());
+        m.put("wishName", t.getWishName());
+        m.put("category", t.getCategory());
+        m.put("valueLevel", t.getValueLevel());
+        m.put("icon", t.getIcon());
+        m.put("taskTitle", t.getTaskTitle());
+        m.put("taskDesc", t.getTaskDesc());
+        m.put("taskRisk", t.getTaskRisk());
+        m.put("coinCost", t.getCoinCost());
+        m.put("erosionCost", t.getErosionCost());
+        m.put("defaultErosion", t.getDefaultErosion());
+        m.put("reward", t.getReward());
+        m.put("status", t.getStatus());
+        m.put("createTime", t.getCreateTime());
+        m.put("finishTime", t.getFinishTime());
+        return m;
+    }
+
+    // ==========================================================
+    //  三·补 驭诡：驾驭诡异 / 使用力量 / 拼图制衡
+    // ==========================================================
+
+    /** 驾驭成功率上限：无论多少加成，永远保留失败的可能 */
+    private static final int TAME_RATE_CAP = 90;
+    /** 侵蚀增速档位（由低到高），使用力量会逐档升级 */
+    private static final List<String> RATE_LADDER = List.of("极低", "低", "中", "高", "极高");
+    /** 相对属性拼图对：凑齐一对中的两属性即可点亮一格，抵消侵蚀增速 */
+    private static final List<Set<String>> PUZZLE_PAIRS = List.of(
+            Set.of("火", "影"), Set.of("时", "梦"), Set.of("血", "雾"));
+
+    /** 驾驭诡异的侵蚀增速折算值（比诡物更凶） */
+    private int tamedErosionOfRate(String rate) {
+        if (rate == null) return 0;
+        return switch (rate) {
+            case "极高" -> 6;
+            case "高" -> 4;
+            case "中" -> 2;
+            case "低" -> 1;
+            default -> 0;
+        };
+    }
+
+    /** 危险等级 -> 驾驭失败反噬 / 成功代价基数 */
+    private int riskWeight(String risk) {
+        if (risk == null) return 14;
+        return switch (risk) {
+            case "S" -> 30;
+            case "A" -> 24;
+            case "B" -> 18;
+            case "C" -> 14;
+            default -> 10;
+        };
+    }
+
+    /** 下一侵蚀增速档位（封顶"极高"） */
+    private String nextRate(String rate) {
+        int i = RATE_LADDER.indexOf(rate);
+        if (i < 0) i = 0;
+        return RATE_LADDER.get(Math.min(RATE_LADDER.size() - 1, i + 1));
+    }
+
+    /** 当前已点亮的拼图数（0-3）与每对明细，基于"驾驭中"的诡异属性 */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> puzzleOf(String username) {
+        String name = requireUser(username);
+        List<GxTamed> active = tamedMapper.selectList(new LambdaQueryWrapper<GxTamed>()
+                .eq(GxTamed::getUsername, name).eq(GxTamed::getState, "驾驭中"));
+        Set<String> elements = active.stream().map(GxTamed::getElement)
+                .filter(e -> e != null && !e.isBlank()).collect(Collectors.toSet());
+        List<Map<String, Object>> pairs = new ArrayList<>();
+        int done = 0;
+        for (Set<String> p : PUZZLE_PAIRS) {
+            boolean lit = elements.containsAll(p);
+            if (lit) done++;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("a", p.iterator().next());
+            List<String> pl = new ArrayList<>(p);
+            m.put("b", pl.get(1));
+            m.put("elements", new ArrayList<>(p));
+            m.put("lit", lit);
+            pairs.add(m);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("done", done);
+        data.put("total", PUZZLE_PAIRS.size());
+        data.put("pairs", pairs);
+        data.put("complete", done == PUZZLE_PAIRS.size());
+        return data;
+    }
+
+    /** 驭诡页数据：驾驭列表、拼图、可消耗辅助道具、成功率预览 */
+    public Map<String, Object> tamedList(String username) {
+        String name = requireUser(username);
+        List<GxTamed> all = tamedMapper.selectList(new LambdaQueryWrapper<GxTamed>()
+                .eq(GxTamed::getUsername, name).orderByDesc(GxTamed::getId));
+        List<GxTamed> active = all.stream().filter(t -> "驾驭中".equals(t.getState())).collect(Collectors.toList());
+        List<GxTamed> sealed = all.stream().filter(t -> !"驾驭中".equals(t.getState())).collect(Collectors.toList());
+
+        // 仓库里的驭鬼辅助道具（驾驭时可消耗）
+        List<GxInventory> assists = inventoryMapper.selectList(new LambdaQueryWrapper<GxInventory>()
+                .eq(GxInventory::getUsername, name).eq(GxInventory::getCategory, "驭鬼辅助")
+                .orderByAsc(GxInventory::getId));
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("active", active);
+        data.put("sealed", sealed);
+        data.put("puzzle", puzzleOf(name));
+        data.put("assists", assists);
+        data.put("maxActive", MAX_ACTIVE_TAMED);
+        Map<String, Object> balance = balanceOf(name);
+        data.put("balance", balance);
+        return data;
+    }
+
+    /**
+     * 驾驭判定：破译规则后的一次独立豪赌。
+     * 成功率 = 目录基础率 + 辅助道具加成 + 拼图加成 - 高侵蚀惩罚，封顶 TAME_RATE_CAP。
+     * 成功产出驾驭诡异；失败则按危险等级反噬侵蚀，可被镇魂道具削减。
+     *
+     * @param assistIds 仓库中"驭鬼辅助"道具的 inventory id 列表，可为空
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> tameGhost(String username, String domainKey, List<Long> assistIds) {
+        String name = requireUser(username);
+        com.fenglin.springboottest.domain.GxTameCatalog.Ghost ghost =
+                com.fenglin.springboottest.domain.GxTameCatalog.get(domainKey);
+
+        // 防止重复驾驭同一只诡异
+        Long dup = tamedMapper.selectCount(new LambdaQueryWrapper<GxTamed>()
+                .eq(GxTamed::getUsername, name).eq(GxTamed::getName, ghost.name));
+        if (dup != null && dup > 0) throw new IllegalArgumentException("这只诡异已被你驾驭，不可重复驾驭");
+
+        // 同时驾驭上限（驾驭中状态），达到上限须先封存
+        Long activeCnt = tamedMapper.selectCount(new LambdaQueryWrapper<GxTamed>()
+                .eq(GxTamed::getUsername, name).eq(GxTamed::getState, "驾驭中"));
+        if (activeCnt != null && activeCnt >= MAX_ACTIVE_TAMED) {
+            throw new IllegalArgumentException("同时驾驭的诡异已达上限（" + MAX_ACTIVE_TAMED + " 只），请先封存一只再驾驭新的诡异");
+        }
+
+        // 消耗辅助道具，累计成功率加成与反噬减免
+        int assistBonus = 0, mitigation = 0;
+        StringBuilder used = new StringBuilder();
+        if (assistIds != null) {
+            for (Long id : assistIds) {
+                if (id == null) continue;
+                GxInventory inv = inventoryMapper.selectById(id);
+                if (inv == null || !name.equals(inv.getUsername())) continue;
+                if (!"驭鬼辅助".equals(inv.getCategory()) || inv.getQuantity() == null || inv.getQuantity() <= 0) continue;
+                String nm = inv.getName() == null ? "" : inv.getName();
+                if (nm.contains("稳定器")) { assistBonus += 18; mitigation += 8; }
+                else if (nm.contains("鬼墨")) { assistBonus += 25; mitigation += 12; }
+                else continue;
+                inv.setQuantity(inv.getQuantity() - 1);
+                inventoryMapper.updateById(inv);
+                if (used.length() > 0) used.append("、");
+                used.append(nm);
+            }
+        }
+
+        Map<String, Object> puzzle = puzzleOf(name);
+        int puzzleDone = (Integer) puzzle.get("done");
+        int erosion = currentErosion(name);
+        int penalty = erosion >= 70 ? 12 : (erosion >= 45 ? 6 : 0);
+        int rate = Math.max(5, Math.min(TAME_RATE_CAP,
+                ghost.baseRate + assistBonus + puzzleDone * 5 - penalty));
+
+        boolean success = RND.nextInt(100) < rate;
+        int erosionDelta;
+        String detail;
+        if (success) {
+            erosionDelta = Math.max(2, riskWeight(ghost.risk) / 3); // 成功也要付代价
+            GxTamed t = new GxTamed();
+            t.setUsername(name); t.setGhostKey(ghost.domainKey); t.setName(ghost.name);
+            t.setElement(ghost.element); t.setRiskLevel(ghost.risk); t.setAbility(ghost.ability);
+            t.setPassive(ghost.passive); t.setTaboo(ghost.taboo); t.setIcon(ghost.icon);
+            t.setState("驾驭中"); t.setUseCount(0); t.setPowerLevel(1); t.setErosionRate("极低");
+            t.setCreateTime(LocalDateTime.now());
+            tamedMapper.insert(t);
+            detail = "驾驭成功：诡异「" + ghost.name + "」（" + ghost.element + "）已归你驱使"
+                    + (used.length() > 0 ? "，消耗「" + used + "」" : "") + "。";
+            writeRecord(name, "历程", "驾驭诡异：" + ghost.name,
+                    "成功率 " + rate + "% · 侵蚀 +" + erosionDelta + "%");
+        } else {
+            erosionDelta = Math.max(4, riskWeight(ghost.risk) - mitigation); // 失败反噬凶猛
+            detail = "驾驭失败：诡异「" + ghost.name + "」反噬，侵蚀大幅上升"
+                    + (used.length() > 0 ? "（「" + used + "」削减了部分反噬）" : "") + "。";
+            writeRecord(name, "危机", "驾驭失控：" + ghost.name,
+                    "成功率 " + rate + "% · 侵蚀 +" + erosionDelta + "%（失败）");
+        }
+        int after = applyErosion(name, erosionDelta);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("success", success);
+        data.put("rate", rate);
+        data.put("baseRate", ghost.baseRate);
+        data.put("assistBonus", assistBonus);
+        data.put("puzzleBonus", puzzleDone * 5);
+        data.put("penalty", penalty);
+        data.put("erosionDelta", erosionDelta);
+        data.put("erosion", after);
+        data.put("ghostName", ghost.name);
+        data.put("message", detail);
+        data.put("ghostified", after >= 100);
+        return data;
+    }
+
+    /** 动用诡异力量：立即侵蚀 + 使用次数/熟练度上升 + 侵蚀增速升档（越用越快） */
+    @Transactional
+    public Map<String, Object> exertGhost(String username, Long tamedId) {
+        String name = requireUser(username);
+        GxTamed t = tamedMapper.selectById(tamedId);
+        if (t == null || !name.equals(t.getUsername())) throw new IllegalArgumentException("诡异不存在");
+        if (!"驾驭中".equals(t.getState())) throw new IllegalArgumentException("该诡异已被封存，无法动用力量");
+        int uc = (t.getUseCount() == null ? 0 : t.getUseCount()) + 1;
+        int lv = 1 + uc / 3;
+        String prev = t.getErosionRate();
+        String next = nextRate(prev);
+        // 立即侵蚀随当前增速升级，形成"越用越快"的螺旋
+        int immediate = 2 + tamedErosionOfRate(next);
+        t.setUseCount(uc);
+        t.setPowerLevel(lv);
+        t.setErosionRate(next);
+        tamedMapper.updateById(t);
+        int after = applyErosion(name, immediate);
+        String detail = "动用「" + t.getName() + "」的力量：侵蚀 +" + immediate
+                + "%，侵蚀增速 " + prev + " → " + next + "（熟练度 " + lv + "）。";
+        writeRecord(name, "危机", "动用诡异力量：" + t.getName(), detail);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("useCount", uc);
+        data.put("powerLevel", lv);
+        data.put("erosionRate", next);
+        data.put("erosionDelta", immediate);
+        data.put("erosion", after);
+        data.put("message", detail);
+        data.put("ghostified", after >= 100);
+        return data;
+    }
+
+    /** 封存 / 唤醒已驾驭的诡异 */
+    @Transactional
+    public Map<String, Object> sealGhost(String username, Long tamedId, String state) {
+        String name = requireUser(username);
+        if (!List.of("驾驭中", "封存").contains(state)) throw new IllegalArgumentException("状态不合法");
+        GxTamed t = tamedMapper.selectById(tamedId);
+        if (t == null || !name.equals(t.getUsername())) throw new IllegalArgumentException("诡异不存在");
+        t.setState(state);
+        tamedMapper.updateById(t);
+        writeRecord(name, "行动", (state.equals("封存") ? "封存" : "唤醒") + "诡异：" + t.getName(),
+                "当前状态 " + state);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("state", state);
+        data.put("balance", balanceOf(name));
+        return data;
+    }
+
+    // ==========================================================
     //  四、档案页
     // ==========================================================
 
@@ -842,9 +1328,12 @@ public class GxService {
         String name = requireUser(username);
         List<GxRelic> active = relicMapper.selectList(new LambdaQueryWrapper<GxRelic>()
                 .eq(GxRelic::getUsername, name).eq(GxRelic::getState, "驾驭"));
-        List<String> elements = active.stream().map(GxRelic::getElement)
-                .filter(e -> e != null && !e.isBlank()).collect(Collectors.toList());
-        int pairCount = elements.size() * (elements.size() - 1) / 2;
+        List<GxTamed> tamed = tamedMapper.selectList(new LambdaQueryWrapper<GxTamed>()
+                .eq(GxTamed::getUsername, name).eq(GxTamed::getState, "驾驭中"));
+        // 元素来源：驾驭中的诡物 + 驾驭中的诡异，统一参与制衡/冲突判定
+        List<String> elements = new ArrayList<>();
+        active.stream().map(GxRelic::getElement).filter(e -> e != null && !e.isBlank()).forEach(elements::add);
+        tamed.stream().map(GxTamed::getElement).filter(e -> e != null && !e.isBlank()).forEach(elements::add);
         int restrain = 0, conflict = 0;
         for (int i = 0; i < elements.size(); i++) {
             for (int j = i + 1; j < elements.size(); j++) {
@@ -854,19 +1343,27 @@ public class GxService {
                 if (isRestrain) restrain++; else conflict++;
             }
         }
-        int base = active.stream().mapToInt(r -> erosionOfRate(r.getErosionRate())).sum();
-        int growth = Math.max(0, base - restrain * 2 + conflict * 3);
+        // 拼图加成：相对属性凑齐一对，额外折算一次制衡（鼓励完善拼图维持平衡）
+        @SuppressWarnings("unchecked")
+        Map<String, Object> puzzle = puzzleOf(name);
+        int puzzleDone = (Integer) puzzle.get("done");
+        int restrainTotal = restrain + puzzleDone;
+        int base = active.stream().mapToInt(r -> erosionOfRate(r.getErosionRate())).sum()
+                + tamed.stream().mapToInt(t -> tamedErosionOfRate(t.getErosionRate())).sum();
+        int growth = Math.max(0, base - restrainTotal * 2 + conflict * 3);
         String state;
         if (conflict >= 2 || growth >= 8) state = "失控";
         else if (conflict >= 1 || growth >= 5) state = "临界";
-        else if (restrain >= 1 || active.size() >= 2) state = "稳定";
-        else state = active.isEmpty() ? "稳定" : "波动";
+        else if (restrainTotal >= 1 || (active.size() + tamed.size()) >= 2) state = "稳定";
+        else state = active.isEmpty() && tamed.isEmpty() ? "稳定" : "波动";
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("state", state);
-        m.put("activeCount", active.size());
+        m.put("activeCount", active.size() + tamed.size());
+        m.put("tamedCount", tamed.size());
         m.put("baseGrowth", base);
-        m.put("restrainPairs", restrain);
+        m.put("restrainPairs", restrainTotal);
         m.put("conflictPairs", conflict);
+        m.put("puzzleDone", puzzleDone);
         m.put("growthPerTurn", growth);
         return m;
     }

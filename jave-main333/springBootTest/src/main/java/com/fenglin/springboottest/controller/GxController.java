@@ -37,6 +37,9 @@ import java.util.Map;
  *   状态页  GET  /api/gx/status              侵蚀/身体/锚点/记录/统计
  *           POST /api/gx/status/note         更新备注
  *           POST /api/gx/status/settings     音效/画面失真设置
+ *   探索页  GET  /api/gx/realms              三分区鬼域目录+鬼当铺所求+我的交易
+ *           POST /api/gx/pawn/request        提出所求（生成对等任务单）
+ *           POST /api/gx/pawn/settle         履约/违约结算
  */
 @RestController
 @RequestMapping("/api/gx")
@@ -163,6 +166,36 @@ public class GxController {
         }
     }
 
+    // ========== 驭诡页 ==========
+    @GetMapping("/tamed")
+    public Result<Map<String, Object>> tamed(@RequestParam String username) {
+        return Result.ok(gxService.tamedList(username));
+    }
+
+    @GetMapping("/tamed/puzzle")
+    public Result<Map<String, Object>> puzzle(@RequestParam String username) {
+        return Result.ok(gxService.puzzleOf(username));
+    }
+
+    @PostMapping("/tamed/seal")
+    public Result<Map<String, Object>> sealGhost(@RequestBody Map<String, Object> body) {
+        try {
+            return Result.ok(gxService.sealGhost(str(body.get("username")),
+                    longVal(body.get("tamedId")), str(body.get("state"))));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @PostMapping("/tamed/exert")
+    public Result<Map<String, Object>> exertGhost(@RequestBody Map<String, Object> body) {
+        try {
+            return Result.ok(gxService.exertGhost(str(body.get("username")), longVal(body.get("tamedId"))));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
     // ========== 档案页 ==========
     @GetMapping("/archives")
     public Result<Map<String, Object>> archives(@RequestParam String username,
@@ -255,6 +288,32 @@ public class GxController {
         Integer distortion = body.get("distortion") == null ? null : Integer.parseInt(String.valueOf(body.get("distortion")));
         gxService.updateSettings(str(body.get("username")), sound, distortion);
         return Result.ok();
+    }
+
+    // ========== 探索页 ==========
+    @GetMapping("/realms")
+    public Result<Map<String, Object>> realms(@RequestParam String username) {
+        return Result.ok(gxService.realmsOverview(username));
+    }
+
+    @PostMapping("/pawn/request")
+    public Result<Map<String, Object>> pawnRequest(@RequestBody Map<String, Object> body) {
+        try {
+            return Result.ok(gxService.pawnRequest(str(body.get("username")), str(body.get("wishCode"))));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @PostMapping("/pawn/settle")
+    public Result<Map<String, Object>> pawnSettle(@RequestBody Map<String, Object> body) {
+        try {
+            Long tradeId = body.get("tradeId") == null ? null : Long.valueOf(String.valueOf(body.get("tradeId")));
+            boolean complete = Boolean.parseBoolean(String.valueOf(body.get("complete")));
+            return Result.ok(gxService.pawnSettle(str(body.get("username")), tradeId, complete));
+        } catch (IllegalArgumentException e) {
+            return Result.error(e.getMessage());
+        }
     }
 
     // ========== 工具 ==========

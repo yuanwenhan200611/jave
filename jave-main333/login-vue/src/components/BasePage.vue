@@ -92,7 +92,7 @@
                     type="button" class="gx-btn gx-btn-sm"
                     :disabled="busy || inv.quantity <= 0" @click="use(inv)"
                   >{{ inv.category === '压制药剂' ? '服用' : '装配' }}</button>
-                  <span v-else class="dash">副本使用</span>
+                  <span v-else class="dash">{{ inv.category === '驭鬼辅助' ? '驾驭时使用' : '副本使用' }}</span>
                 </td>
               </tr>
             </tbody>
@@ -184,7 +184,7 @@ const activeSupplyCat = ref('全部')
 const activeInventoryCat = ref('全部')
 const restCooldownSeconds = ref(0)
 let restTimer = null
-const supplyCategories = ['全部', '压制药剂', '意识锚点耗材', '封印胶带', '信号屏蔽器']
+const supplyCategories = ['全部', '压制药剂', '意识锚点耗材', '封印胶带', '信号屏蔽器', '驭鬼辅助']
 const inventoryCategories = ['全部', '可消耗', '任务物资']
 
 const filteredSupplies = computed(() => activeSupplyCat.value === '全部'
