@@ -15,6 +15,17 @@ public final class GxRealmKeys {
         String s = (r.getName() == null ? "" : r.getName()) + " " +
                    (r.getLocation() == null ? "" : r.getLocation()) + " " +
                    (r.getIntro() == null ? "" : r.getIntro());
+        // 10 个具名厉鬼专属副本（优先匹配，避免落入通用关键词）
+        if (s.contains("敲门鬼")) return "knocker";
+        if (s.contains("鬼眼")) return "guiyan";
+        if (s.contains("无头鬼影")) return "wutou";
+        if (s.contains("鬼差")) return "guichai";
+        if (s.contains("鬼邮局")) return "youju";
+        if (s.contains("鬼画")) return "guihua";
+        if (s.contains("鬼湖")) return "guihu";
+        if (s.contains("饿死鬼")) return "esi";
+        if (s.contains("鬼公交")) return "guijiao";
+        if (s.contains("半面尸")) return "banmian";
         if (s.contains("404") || s.contains("长明") || s.contains("不灭")) return "apartment";
         if (s.contains("地铁") || s.contains("13号线") || s.contains("空车")) return "subway";
         if (s.contains("电台") || s.contains("点歌") || s.contains("频率")) return "radio";
