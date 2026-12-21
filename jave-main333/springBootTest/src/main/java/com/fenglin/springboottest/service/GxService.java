@@ -627,16 +627,19 @@ public class GxService {
         int erosionDelta;
         String status;
         String detail;
+        String granted = "";
         if (complete) {
             erosionDelta = t.getErosionCost() == null ? 2 : t.getErosionCost();
             status = "已完成";
             // 价值越高回报越丰厚：完成返还一笔诡币（含定金补偿），并给所求
             int payback = (t.getCoinCost() == null ? 0 : t.getCoinCost()) * 2;
             if (payback > 0) addCoin(name, payback);
-            detail = "履约完成，取得「" + t.getWishName() + "」，获 " + t.getReward()
+            // 关键：把所求之物真实入库/写入档案，效用此后在驾驭、侵蚀、档案中真实生效
+            granted = grantPawnReward(name, t);
+            detail = "履约完成，取得「" + t.getWishName() + "」：" + granted
                     + "；侵蚀 +" + erosionDelta + "%。鬼当铺从不吃亏，你也付出了代价。";
             writeRecord(name, "历程", "完成鬼当铺交易：" + t.getWishName(),
-                    "任务「" + t.getTaskTitle() + "」完成 · 侵蚀 +" + erosionDelta + "%");
+                    "任务「" + t.getTaskTitle() + "」完成 · " + granted + " · 侵蚀 +" + erosionDelta + "%");
         } else {
             erosionDelta = t.getDefaultErosion() == null ? 10 : t.getDefaultErosion();
             status = "已违约";
@@ -656,7 +659,88 @@ public class GxService {
         data.put("erosion", after);
         data.put("coins", requireStatus(name).getCoins());
         data.put("trade", tradeToMap(t));
+        if (!granted.isEmpty()) data.put("granted", granted);
         return data;
+    }
+
+    /**
+     * 鬼当铺履约：把所求之物真实入库/写入，效用此后在玩法中真实生效。
+     * W-01 鬼墨 -> 驭鬼辅助道具（驾驭 +25% 成功率 / 反噬 -12）
+     * W-02 线索 -> 个人档案（案件类）
+     * W-03 契约契机 -> 驭鬼辅助道具（一次性 +40% 成功率）
+     * W-04 研究手稿 -> 永久增益道具（侵蚀增速 -2/回合）
+     * 返回一段"实际获得了什么"的文案。
+     */
+    private String grantPawnReward(String username, GxPawnTrade t) {
+        String code = t.getWishCode() == null ? "" : t.getWishCode();
+        switch (code) {
+            case "W-01": {
+                grantSupplyItem(username, "鬼当铺·镇魂鬼墨", "驭鬼辅助", 1);
+                return "仓库 +镇魂鬼墨×1（驾驭时成功率 +25%、反噬 -12）";
+            }
+            case "W-02": {
+                grantClueCodex(username, t);
+                return "档案 +失踪者线索（已归档到你的案件档案）";
+            }
+            case "W-03": {
+                grantSupplyItem(username, "驭鬼契机", "驭鬼辅助", 1);
+                return "仓库 +驭鬼契机×1（下次驾驭一次性成功率 +40%）";
+            }
+            case "W-04": {
+                grantSupplyItem(username, "王小明·研究手稿", "永久增益", 1);
+                return "仓库 +王小明手稿（永久压制侵蚀增速，每回合 -2）";
+            }
+            default:
+                return t.getReward() == null ? "所求已入账" : t.getReward();
+        }
+    }
+
+    /** 按物资名发放到仓库（幂等累加），优先复用 gx_supply 中的 id，找不到则用负数 id 独立存放 */
+    private void grantSupplyItem(String username, String itemName, String category, int qty) {
+        GxSupply supply = supplyMapper.selectOne(new LambdaQueryWrapper<GxSupply>()
+                .eq(GxSupply::getName, itemName));
+        long supplyId = supply != null ? supply.getId() : -Math.abs(itemName.hashCode());
+        String icon = supply != null ? supply.getIcon() : "📦";
+        GxInventory inv = inventoryMapper.selectOne(new LambdaQueryWrapper<GxInventory>()
+                .eq(GxInventory::getUsername, username).eq(GxInventory::getSupplyId, supplyId));
+        if (inv == null) {
+            inv = new GxInventory();
+            inv.setUsername(username);
+            inv.setSupplyId(supplyId);
+            inv.setName(itemName);
+            inv.setCategory(category);
+            inv.setIcon(icon);
+            inv.setQuantity(qty);
+            inventoryMapper.insert(inv);
+        } else {
+            inv.setCategory(category);
+            inv.setQuantity((inv.getQuantity() == null ? 0 : inv.getQuantity()) + qty);
+            inventoryMapper.updateById(inv);
+        }
+    }
+
+    /** 把失踪者线索写入个人档案（幂等，按 owner+code 判重） */
+    private void grantClueCodex(String username, GxPawnTrade t) {
+        String code = "GX-CLUE-" + username;
+        if (codexMapper.selectCount(new LambdaQueryWrapper<GxCodex>()
+                .eq(GxCodex::getOwner, username).eq(GxCodex::getCode, code)) > 0) return;
+        GxCodex c = new GxCodex();
+        c.setCode(code);
+        c.setTitle("失踪者下落 · 鬼当铺情报");
+        c.setCategory("案件");
+        c.setRiskLevel("C");
+        c.setIcon(t.getIcon() == null ? "🔎" : t.getIcon());
+        c.setSummary("鬼当铺交易所得：某位失踪住户最后出现的时间与地点。");
+        c.setContent("线索来源：鬼当铺，以对等任务换来。\n" + t.getTaskDesc()
+                + "\n\n这是鬼当铺交付的情报，真假需自行甄别——与鬼交易，从不附带善意。");
+        c.setTags("鬼当铺,线索,失踪者");
+        c.setStarred(1);
+        c.setArchived(0);
+        c.setOwner(username);
+        c.setViewCount(0L);
+        c.setCreateTime(LocalDateTime.now());
+        c.setUpdateTime(LocalDateTime.now());
+        codexMapper.insert(c);
     }
 
     private Map<String, Object> realmToMap(GxRealm r) {
@@ -694,7 +778,20 @@ public class GxService {
         m.put("erosionCost", w.getErosionCost());
         m.put("defaultErosion", w.getDefaultErosion());
         m.put("reward", w.getReward());
+        m.put("effectDesc", pawnEffectDesc(w.getCode()));
         return m;
+    }
+
+    /** 所求之物的真实效用说明（与 grantPawnReward / 驾驭逻辑保持一致），供前端展示 */
+    public static String pawnEffectDesc(String code) {
+        if (code == null) return "";
+        switch (code) {
+            case "W-01": return "仓库获得驭鬼辅助「镇魂鬼墨」；驾驭时消耗 1 锭，成功率 +25%、失败反噬减免 12 点。";
+            case "W-02": return "写入个人案件档案「失踪者下落」（GX-CLUE），记录最后出现的时间与地点，可随时查阅。";
+            case "W-03": return "仓库获得驭鬼辅助「驭鬼契机」；下次驾驭消耗，成功率 +40%、反噬减免 18 点，仅此一次（封顶 90%）。";
+            case "W-04": return "仓库常驻「王小明·研究手稿」（不消耗）；灵异平衡每回合侵蚀增速 -2 点，永久生效。";
+            default: return "";
+        }
     }
 
     private Map<String, Object> tradeToMap(GxPawnTrade t) {
@@ -747,6 +844,7 @@ public class GxService {
         if (risk == null) return 14;
         return switch (risk) {
             case "S" -> 30;
+            case "A+" -> 27;
             case "A" -> 24;
             case "B" -> 18;
             case "C" -> 14;
@@ -852,6 +950,7 @@ public class GxService {
                 String nm = inv.getName() == null ? "" : inv.getName();
                 if (nm.contains("稳定器")) { assistBonus += 18; mitigation += 8; }
                 else if (nm.contains("鬼墨")) { assistBonus += 25; mitigation += 12; }
+                else if (nm.contains("契机")) { assistBonus += 40; mitigation += 18; }
                 else continue;
                 inv.setQuantity(inv.getQuantity() - 1);
                 inventoryMapper.updateById(inv);
@@ -1350,7 +1449,12 @@ public class GxService {
         int restrainTotal = restrain + puzzleDone;
         int base = active.stream().mapToInt(r -> erosionOfRate(r.getErosionRate())).sum()
                 + tamed.stream().mapToInt(t -> tamedErosionOfRate(t.getErosionRate())).sum();
-        int growth = Math.max(0, base - restrainTotal * 2 + conflict * 3);
+        // 王小明手稿：永久增益道具，每回合侵蚀增速 -2（手稿常驻仓库即生效，不消耗）
+        long manuscripts = inventoryMapper.selectCount(new LambdaQueryWrapper<GxInventory>()
+                .eq(GxInventory::getUsername, name).like(GxInventory::getName, "手稿")
+                .gt(GxInventory::getQuantity, 0));
+        int manuscriptCut = manuscripts > 0 ? 2 : 0;
+        int growth = Math.max(0, base - restrainTotal * 2 + conflict * 3 - manuscriptCut);
         String state;
         if (conflict >= 2 || growth >= 8) state = "失控";
         else if (conflict >= 1 || growth >= 5) state = "临界";
@@ -1364,6 +1468,7 @@ public class GxService {
         m.put("restrainPairs", restrainTotal);
         m.put("conflictPairs", conflict);
         m.put("puzzleDone", puzzleDone);
+        m.put("manuscriptCut", manuscriptCut);
         m.put("growthPerTurn", growth);
         return m;
     }

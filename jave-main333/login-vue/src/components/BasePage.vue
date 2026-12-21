@@ -92,7 +92,7 @@
                     type="button" class="gx-btn gx-btn-sm"
                     :disabled="busy || inv.quantity <= 0" @click="use(inv)"
                   >{{ inv.category === '压制药剂' ? '服用' : '装配' }}</button>
-                  <span v-else class="dash">{{ inv.category === '驭鬼辅助' ? '驾驭时使用' : '副本使用' }}</span>
+                  <span v-else class="dash">{{ invUseHint(inv) }}</span>
                 </td>
               </tr>
             </tbody>
@@ -252,6 +252,13 @@ const pollutionClass = computed(() => ({
 function isHot(f) { return f.installed === 1 && (data.value.pollutionRisk || 0) >= 40 }
 function isRestricted(s) { return s.name?.includes('强效') || s.category === '意识锚点耗材' }
 function isUsable(inv) { return inv.category === '压制药剂' || inv.category === '意识锚点耗材' }
+function invUseHint(inv) {
+  const c = inv.category
+  if (c === '驭鬼辅助') return '驾驭时使用'
+  if (c === '永久增益') return '常驻生效'
+  if (c === '线索') return '已归档'
+  return '任务物资'
+}
 function canBuy(s) {
   const qty = Math.max(1, Math.min(99, Number(qtyMap[s.id]) || 1))
   return (s.stock == null || s.stock > 0) && (data.value.coins || 0) >= (s.price || 0) * qty

@@ -8,6 +8,8 @@ REM  后端需 MySQL: 127.0.0.1:3306 / login_db / root / 123456（数据库仅本机使用）
 REM  改 IP 时同步修改：vite.config.js(host/proxy)、application.properties(server.address)、start.bat(URL)
 REM ============================================================
 setlocal
+REM 清除沙箱/IDE 可能注入的 SERVER__PORT，避免覆盖后端 8081 端口
+set "SERVER__PORT="
 set "ROOT=%~dp0"
 set "FE=%ROOT%login-vue"
 set "BE=%ROOT%springBootTest"
@@ -39,7 +41,7 @@ echo [3/5] 前端：安装依赖并启动 Vite(5173) ...
 start "login-vue" cmd /k "pushd "%FE%" && (npm ci --prefer-offline --no-audit --no-fund --progress=false || npm install --prefer-offline --no-audit --no-fund --progress=false) && npm run dev"
 
 echo [4/5] 后端：启动 Spring Boot(8081) ...
-start "springBoot" cmd /k "pushd "%BE%" && call mvnw.cmd -o -T 1C spring-boot:run -DskipTests || call mvnw.cmd -T 1C spring-boot:run -DskipTests"
+start "springBoot" cmd /k "pushd "%BE%" && call mvnw.cmd -o -T 1C spring-boot:run -Dmaven.test.skip=true || call mvnw.cmd -T 1C spring-boot:run -Dmaven.test.skip=true"
 
 echo [5/5] 等待前端就绪后自动打开网页 ...
 set /a tries=0

@@ -37,7 +37,7 @@
                 <h3>{{ r.name }}</h3>
                 <span class="realm-meta">{{ r.code }} · {{ r.location }}</span>
               </div>
-              <span class="gx-badge gx-risk" :class="'gx-risk-' + r.riskLevel">{{ r.riskLevel }}</span>
+              <span class="gx-badge gx-risk" :class="riskClass(r.riskLevel)">{{ r.riskLevel }}</span>
             </div>
             <p class="realm-ghost"><span>游荡</span>{{ r.ghostDesc }}（{{ r.ghostCount }}）</p>
             <p class="realm-intro">{{ r.intro }}</p>
@@ -78,6 +78,7 @@
               <h4>{{ w.name }}</h4>
               <p class="wish-desc">{{ w.description }}</p>
               <div class="wish-task-line">对等任务 · <b>{{ w.taskTitle }}</b> <span class="gx-badge gx-risk" :class="'gx-risk-' + w.taskRisk">{{ w.taskRisk }}</span></div>
+              <div class="wish-effect" v-if="w.effectDesc"><b>真实效用</b>{{ w.effectDesc }}</div>
               <div class="wish-cost">代价 {{ w.coinCost }} 诡币 · 侵蚀 +{{ w.erosionCost }}% · 违约 +{{ w.defaultErosion }}%</div>
             </div>
           </div>
@@ -122,7 +123,7 @@
                 <h3>{{ r.name }}</h3>
                 <span class="realm-meta">{{ r.code }} · {{ r.location }}</span>
               </div>
-              <span class="gx-badge gx-risk gx-risk-S">S</span>
+              <span class="gx-badge gx-risk" :class="riskClass(r.riskLevel)">{{ r.riskLevel }}</span>
             </div>
             <p class="realm-ghost"><span>游荡</span>{{ r.ghostDesc }}（{{ r.ghostCount }}）</p>
             <p class="realm-intro">{{ r.intro }}</p>
@@ -163,6 +164,7 @@
             <dt>完成代价</dt><dd>侵蚀 +{{ wishTarget.erosionCost }}%</dd>
             <dt>违约反噬</dt><dd class="bad">侵蚀 +{{ wishTarget.defaultErosion }}%</dd>
             <dt>交易所得</dt><dd>{{ wishTarget.reward }}</dd>
+            <dt class="effect-label">真实效用</dt><dd class="effect-value">{{ wishTarget.effectDesc }}</dd>
           </dl>
         </div>
         <p class="deal-warn">诡异无法消灭，这里没有善意。代价与你所求之物等值——价值越高，越是生死博弈。</p>
@@ -181,7 +183,7 @@
         <button class="gx-modal-close" @click="tabooTarget = null">×</button>
         <h3>确认进入禁忌鬼域</h3>
         <p class="confirm-text">你正准备进入「{{ tabooTarget.name }}」。</p>
-        <p class="taboo-warn">这里游荡着高危本源诡异，失败将被永远留在里面。诡异无法被消灭，收容等级 S。请确认你已备好意识锚点与退路。</p>
+        <p class="taboo-warn">这里游荡着高危本源诡异，失败将被永远留在里面。诡异无法被消灭，收容等级 {{ tabooTarget.riskLevel }}。请确认你已备好意识锚点与退路。</p>
         <div class="gx-modal-actions">
           <button type="button" class="gx-btn" @click="tabooTarget = null">退回去</button>
           <button type="button" class="gx-btn gx-btn-danger" :disabled="busyId === tabooTarget.code" @click="confirmTaboo">仍然进入</button>
@@ -221,6 +223,8 @@ const tabooTarget = ref(null)
 const erosionLevel = computed(() => (data.value.erosion || 0) >= 70 ? 'high' : (data.value.erosion || 0) >= 45 ? 'mid' : 'low')
 
 function countOf(key) { return (data.value[key] || []).length }
+/** 危险等级 → CSS class，A+ 含 + 号需映射为合法类名 Ap */
+function riskClass(level) { return 'gx-risk-' + String(level || '').replace('+', 'p') }
 
 async function load() {
   loading.value = true
@@ -284,6 +288,8 @@ onMounted(load)
 .explore-page { background: linear-gradient(180deg, #15171a 0%, #121416 100%); min-height: calc(100vh - 48px); }
 /* 鬼当铺"特"级徽标 */
 .gx-risk-特 { background: rgba(182,162,94,.1); color: var(--risk-c); border-color: rgba(182,162,94,.38); }
+/* A+ 级（鬼公交）：介于 A 与 S 之间 */
+.gx-risk-Ap { background: rgba(150,58,66,.15); color: #c26b74; border-color: rgba(150,58,66,.6); }
 
 /* 三分区标签 */
 .zone-tabs { display: flex; gap: 8px; margin: 16px 0 20px; flex-wrap: wrap; }
@@ -380,6 +386,8 @@ onMounted(load)
 .wish-task-line { margin-top: 9px; font-size: 11px; color: var(--text-soft); }
 .wish-task-line b { color: var(--text); }
 .wish-cost { margin-top: 7px; font-size: 10px; color: var(--blood-soft); }
+.wish-effect { margin-top: 9px; padding: 7px 8px; border-left: 2px solid var(--success); background: rgba(111,143,121,.06); font-size: 10px; line-height: 1.65; color: var(--text-soft); }
+.wish-effect b { color: var(--success); margin-right: 7px; font-weight: 600; }
 
 /* 交易记录 */
 .trade-list { list-style: none; display: flex; flex-direction: column; }
@@ -409,6 +417,8 @@ onMounted(load)
 .deal-desc { margin-top: 8px; font-size: 11px; color: var(--text-soft); line-height: 1.65; }
 .deal-terms { margin-top: 12px; }
 .deal-terms dd.bad { color: var(--blood-soft); }
+.deal-terms dt.effect-label { color: var(--success); }
+.deal-terms dd.effect-value { color: var(--text-soft); line-height: 1.7; }
 .deal-warn { margin-top: 13px; font-size: 11px; color: var(--blood-soft); line-height: 1.7; padding-left: 9px; border-left: 2px solid var(--blood); }
 .taboo-warn { margin-top: 12px; padding: 10px 12px; border-left: 2px solid var(--blood); background: rgba(143,53,64,.07); color: var(--blood-soft); font-size: 12px; line-height: 1.7; }
 .confirm-text { color: var(--text-soft); font-size: 12px; }

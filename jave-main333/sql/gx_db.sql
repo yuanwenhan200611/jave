@@ -480,6 +480,17 @@ WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='深夜电台 · �
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
 SELECT '殡仪馆 · 第七具','市殡仪馆冷藏间','B','冷藏柜第七具每晚自行回来，第六格永远空着，需清点封存。','中','勿开第六格；勿看第七具的脸。',240,'交接簿上每日清点均为六具，但夜班守夜人称每晚多出一具，且都长着熟人的脸。第六格冷藏柜常年空置却传来敲击声。守夜人留下字条：别敲回去，别停步，别看脸。'
 WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='殡仪馆 · 第七具');
+-- 禁忌区 10 个具名鬼的探查委托
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '第七高中事件【敲门鬼】· 探查','第七高中','S','高中接连出事，走廊传出诡异敲门声，进入校园探查源头。','极高','听见敲门声即被标记，身上长尸斑持续走向死亡。',1200,'校内监控拍到空走廊里有人形轮廓停在门前，随后敲门声响起。凡听到者，第三天开始皮肤出现尸斑，医学无法解释。本源级诡异，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='第七高中事件【敲门鬼】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '弘法寺地下事件【鬼眼】· 探查','弘法寺地下','S','寺庙下方封闭地下鬼域，前人进入无一生还，探查这只灵异。','极高','十层鬼域，制造幻觉、冻结目标、操控空间，探查压制极强。',1200,'弘法寺下方发现一处不存在的地宫入口，踏入者眼前会展开层层幻境。据说鬼眼共有十层鬼域，越往下越难自拔。本源级诡异，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='弘法寺地下事件【鬼眼】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '富仁商场事件【无头鬼影】· 探查','富仁商场 & 黄岗村','S','商场持续有人消失，影子里藏杀机，追踪无头鬼影。','极高','潜藏影子偷袭，能吞噬别的灵异、夺取对方能力。',1200,'商场监控显示，失踪者最后都是独自走进自己的影子。此灵异后来在黄岗村扎根，能吞噬其他灵异壮大自身。本源级，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='富仁商场事件【无头鬼影】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '黄岗村事件【鬼差】· 探查','黄岗村','S','村落灵堂棺椁滋生灵异，整村成为其活动范围，进入即落入循环。','极高','单独行动者更易被袭，吞噬灵异碎片变强、压制其他诡异。',1200,'黄岗村灵堂的棺椁自己合上又打开，进村的人反复经历同一天。鬼差游荡村中，专挑落单者。本源级，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='黄岗村事件【鬼差】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '旧民国邮局事件【鬼邮局】· 探查','旧民国邮局','S','中立大型灵异区域，信使徘徊，可接任务换线索与灵异物品，代价沉重。','极高','六点熄灯后全部规则解锁；靠信件、地址运行，交易伴随巨大风险。',1000,'旧民国邮局常年亮着灯，信使送来没有寄件人的信。这里可以交易线索与灵异物品，但每一笔都需以任务相换，代价沉重。诡异无法消灭，只遵循自身规则。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='旧民国邮局事件【鬼邮局】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '桃源古宅事件【鬼画】· 探查','桃源古宅','S','民国古宅挂一幅古画，画内自成世界，进去的人再没走出来。','极高','将人和灵异拉入画中世界，制造傀儡，不断吞噬扩张鬼域。',1200,'桃源古宅正厅挂着一幅古画，画中庭院有人走动。靠近者会被拉入画中，成为画里的傀儡。本源级，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='桃源古宅事件【鬼画】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '黑水湖事件【鬼湖】· 探查','黑水湖','S','黑水湖常年平静，湖底埋棺椁，靠近湖边者无故失踪。','极高','湖水隔离、封存灵异，拉扯靠近者沉底，持续侵蚀闯入者。',1200,'黑水湖水面从不结冰也不起浪，湖底却沉着数具棺椁。靠近者会被无形的手拖入水中。湖水能封存灵异。本源级，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='黑水湖事件【鬼湖】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '大昌市阴霾事件【饿死鬼】· 探查','大昌市','S','整座城市被黑色阴霾覆盖，阴霾中的灵异不断成长，危机四起。','极高','标记目标、依靠声音追杀，成型后笼罩全城吞噬其他灵异壮大。',1200,'大昌市上空阴霾不散，夜里能听见饥饿的吞咽声。饿死鬼靠声音追杀，完全成型后将笼罩全城。本源级，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='大昌市阴霾事件【饿死鬼】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '灵异班车事件【鬼公交】· 探查','灵异班车','A+','无固定站点的公交，穿梭现实与鬼域之间，搭上不知被送往何处。','极高','上车须守车上规矩，违规触发死亡规律；本身是移动灵异通道。',1000,'一辆没有线路牌的公交，只在午夜出现，站点不在任何地图上。上车者须遵守车内规矩，违规者再没下车。它是移动的灵异通道。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='灵异班车事件【鬼公交】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '陈家庄事件【半面尸】· 探查','陈家庄','S','陈家庄灵异源头，半面尸游荡其间，照面者无一幸免。','极高','命中者全部能力与灵异威力削减一半，所驭厉鬼化虚假幻象无法释放真实力量。',1200,'陈家庄的半面尸只在人回头时现身。凡被它攻击命中，能力、灵异威力削减一半，驾驭的厉鬼会变成仅存外形的虚假幻象，无法释放任何真实灵异力量。诡异无法消灭，只遵循自身规则。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='陈家庄事件【半面尸】· 探查');
 
 -- ---------- 物资目录 ----------
 INSERT INTO `gx_supply` (`name`,`category`,`price`,`effect`,`icon`)
@@ -503,6 +514,17 @@ WHERE NOT EXISTS (SELECT 1 FROM `gx_supply` WHERE `name`='王小明·精神稳�
 INSERT INTO `gx_supply` (`name`,`category`,`price`,`effect`,`icon`)
 SELECT '鬼当铺·镇魂鬼墨','驭鬼辅助',340,'鬼当铺流通物：书写镇魂符，驾驭时稳定诡异、抵消侵蚀反噬。','🖋️'
 WHERE NOT EXISTS (SELECT 1 FROM `gx_supply` WHERE `name`='鬼当铺·镇魂鬼墨');
+-- 鬼当铺专属物资：契约契机/研究手稿/失踪者线索，仅履约发放。
+-- stock=0 且 price 极高：据点货架不可购买（canBuy 要求 stock>0），只能靠鬼当铺履约取得。
+INSERT INTO `gx_supply` (`name`,`category`,`price`,`effect`,`icon`,`stock`)
+SELECT '驭鬼契机','驭鬼辅助',99999,'鬼当铺契合之物：驾驭时一次性大幅提升成功率、压制反噬。','🗝️',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_supply` WHERE `name`='驭鬼契机');
+INSERT INTO `gx_supply` (`name`,`category`,`price`,`effect`,`icon`,`stock`)
+SELECT '王小明·研究手稿','永久增益',99999,'王小明核心手稿：永久压制侵蚀增速，每回合侵蚀增长大幅降低。','🧠',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_supply` WHERE `name`='王小明·研究手稿');
+INSERT INTO `gx_supply` (`name`,`category`,`price`,`effect`,`icon`,`stock`)
+SELECT '失踪者线索','线索',99999,'鬼当铺交换所得：记载失踪者最后出现的时间与地点。','🔎',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_supply` WHERE `name`='失踪者线索');
 
 
 -- ============================================================
@@ -586,39 +608,57 @@ WHERE NOT EXISTS (SELECT 1 FROM `gx_user_commission` WHERE `username`='admin' AN
 -- ============================================================
 -- ---------- 可探索鬼域：低阶诡异、破解规则契约收服、风险较低 ----------
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-01','回声教室','explore','D','🏫','第七中学旧教学楼三层','空教室里的齐读声与不存在的教材','游荡低阶诡异 ×3','入夜后桌椅空无一人，朗读声却准时响起。低阶执念型诡异聚集，适合新人练习破译。','听到名字勿回应，堵耳计数至声停。','破译规则后可尝试契约收服，低阶诡异成功率较高。','诡币 · 规则笔记 · 低阶契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='回声教室 · 笔录收集'),10
+SELECT 'R-01','第七中学事件【朗读者】','explore','D','🏫','第七中学旧教学楼三层','空教室里的齐读声与不存在的教材','游荡低阶诡异 ×3','入夜后桌椅空无一人，朗读声却准时响起。低阶执念型诡异聚集，适合新人练习破译。','听到名字勿回应，堵耳计数至声停。','破译规则后可尝试契约收服，低阶诡异成功率较高。','诡币 · 规则笔记 · 低阶契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='回声教室 · 笔录收集'),10
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-01');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-02','打字者办公室','explore','D','⌨️','城西金融大厦 17 层','深夜空楼层持续的打字声','游荡低阶诡异 ×2','监控显示凌晨亮灯却无人打卡，楼梯间散落写着同一句话的打印纸。','避开 23:00 后的电梯，随身带封印胶带。','执念型残焰诡异，契约后可驱使微光驱散阴影。','诡币 · 残焰诡异契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='深夜写字楼 · 异常回声'),20
+SELECT 'R-02','金融大厦事件【打字者】','explore','D','⌨️','城西金融大厦 17 层','深夜空楼层持续的打字声','游荡低阶诡异 ×2','监控显示凌晨亮灯却无人打卡，楼梯间散落写着同一句话的打印纸。','避开 23:00 后的电梯，随身带封印胶带。','执念型残焰诡异，契约后可驱使微光驱散阴影。','诡币 · 残焰诡异契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='深夜写字楼 · 异常回声'),20
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-02');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-03','走廊尽头的门','explore','C','🚪','城北旧居民楼 4 层','走廊尽头凭空多出的暖光小门','游荡中阶诡异 ×2','每层走廊尽头多出一扇门，门牌是房号的两倍，图纸上却是承重墙。','勿开陌生门；门牌号翻倍者一律回避。','门后客可契约收服，属性影，善穿门移形。','诡币 · 影属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='走廊尽头 · 多出的门'),30
+SELECT 'R-03','旧居民楼事件【门后客】','explore','C','🚪','城北旧居民楼 4 层','走廊尽头凭空多出的暖光小门','游荡中阶诡异 ×2','每层走廊尽头多出一扇门，门牌是房号的两倍，图纸上却是承重墙。','勿开陌生门；门牌号翻倍者一律回避。','门后客可契约收服，属性影，善穿门移形。','诡币 · 影属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='走廊尽头 · 多出的门'),30
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-03');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-04','长明公寓 404','explore','B','💡','城东长明公寓 404','从不熄灭的灯与注视感','游荡中阶诡异 ×1','灯从三年前就没灭过，搬走者都说「它还在看着我」。','灯灭时闭眼；勿应屋内呼唤。','窥灯者可契约，属性火，凝视可压制低阶诡异。','诡币 · 火属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='长明公寓 · 404 不灭灯'),40
+SELECT 'R-04','长明公寓事件【窥灯者】','explore','B','💡','城东长明公寓 404','从不熄灭的灯与注视感','游荡中阶诡异 ×1','灯从三年前就没灭过，搬走者都说「它还在看着我」。','灯灭时闭眼；勿应屋内呼唤。','窥灯者可契约，属性火，凝视可压制低阶诡异。','诡币 · 火属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='长明公寓 · 404 不灭灯'),40
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-04');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-05','殡仪馆冷藏间','explore','B','🕯️','市殡仪馆冷藏间','每晚自行回来的第七具','游荡中阶诡异 ×1','交接簿每日六具，夜班却称每晚多出一具，长着熟人的脸。','勿开第六格；勿看第七具的脸。','守夜人可契约，属性雾，可作替身挡一次侵蚀。','诡币 · 雾属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='殡仪馆 · 第七具'),50
+SELECT 'R-05','殡仪馆事件【守夜人】','explore','B','🕯️','市殡仪馆冷藏间','每晚自行回来的第七具','游荡中阶诡异 ×1','交接簿每日六具，夜班却称每晚多出一具，长着熟人的脸。','勿开第六格；勿看第七具的脸。','守夜人可契约，属性雾，可作替身挡一次侵蚀。','诡币 · 雾属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='殡仪馆 · 第七具'),50
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-05');
+
+-- 统一命名兜底：已有库执行时同步更新探索区名称
+UPDATE `gx_realm` SET `name`='第七中学事件【朗读者】' WHERE `code`='R-01';
+UPDATE `gx_realm` SET `name`='金融大厦事件【打字者】' WHERE `code`='R-02';
+UPDATE `gx_realm` SET `name`='旧居民楼事件【门后客】' WHERE `code`='R-03';
+UPDATE `gx_realm` SET `name`='长明公寓事件【窥灯者】' WHERE `code`='R-04';
+UPDATE `gx_realm` SET `name`='殡仪馆事件【守夜人】' WHERE `code`='R-05';
 
 -- ---------- 中立特殊鬼域：鬼当铺（唯一不进入副本的鬼域，支持交易） ----------
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
 SELECT 'R-06','鬼当铺','pawn','特','🏮','两界之间的长明巷','柜台后的东西没有脸','不见底的货架','诡异无法消灭，交易只有生死博弈，不存在善意。你提出线索、契机或灵异物品，它便开出对等价值的任务——价值越高，代价越重。','提出所求须以任务相换；交易一旦达成，生死自负。','鬼当铺不收容、不契约，只做等价交换。镇魂鬼墨等流通物可在此换取。','所求之物 · 对等任务 · 生死自负',NULL,10
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-06');
 
--- ---------- 禁忌高危鬼域：不建议进入、风险极高、高额回报 ----------
-INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-07','枯井低语','taboo','S','🕳️','北郊荒村古井','井底呼唤与上涨的井水','高危本源诡异','井水一月上涨十米，呼唤声与失踪者声纹吻合。曾有三人小队仅一人撤离，反复念叨「下面很暖和」。','绝不可向井内张望超三秒；任何应答视为邀约。','高危本源，契约成功率极低，失败将被拖入井底。','极高诡币 · S 级本源契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='枯井低语 · 高危收容'),10
-WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-07');
-INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-08','地铁十三号线 · 空车','taboo','S','🚇','地铁 13 号线末班时段','车厢里坐满低头的人','高危本源诡异','无乘客时段列车自行运行，车厢坐满低头乘客却无人购票，会报出时刻表上不存在的站名。','禁止对视与应答；满车无人抬头就下一站下车。','空车乘员可契约，属性血，失败者会成为车厢里的下一个低头人。','极高诡币 · 血属性本源契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='地铁十三号线 · 空车'),20
-WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-08');
-INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-09','红衣站台 · 末班车','taboo','A','🚉','南郊废弃火车站','站台上不说话的红衣人','高危诡异群','末班车时刻表上没有这趟车，每月农历十五必定出现。曾有人应答问话，三日后镜中倒影穿上了红衣。','禁止对视；被问时间把指针拨慢三分钟。','红衣客可契约，属性时，代价是被记住名字。','高诡币 · 时属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='红衣站台 · 末班车'),30
-WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-09');
-INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-10','深夜电台 · 点歌人','taboo','A','📻','市广播电台旧直播室','没有号码的来电与点歌','高危诡异','停播多年后凌晨自动开机，点播的歌都是当日失踪者的最爱。念到名字就关收音机。','勿报名姓；勿应答点歌；听见自己的声音捂耳离开。','点歌人可契约，属性梦，以声音为媒介。','高诡币 · 梦属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='深夜电台 · 点歌人'),40
-WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-10');
+-- ---------- 禁忌高危鬼域：具名厉鬼（事件【鬼名】），不建议进入、风险极高、高额回报 ----------
+-- 替换旧的无名禁忌区条目，保证种子库只保留下列具名鬼域
+DELETE FROM `gx_realm` WHERE `zone`='taboo' AND `code` IN ('R-07','R-08','R-09','R-10','R-11','R-12','R-13','R-14','R-15','R-16');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-07','第七高中事件【敲门鬼】','taboo','S','🚪','第七高中','徘徊在走廊的敲门声','本源诡异 ×1','一所高中被灵异笼罩，校内接连出事，传出诡异敲门声，你进入校园探查源头。','听见敲门声就会被标记，鬼域铺开，身上长出尸斑，持续走向死亡。','本源级诡异，无法彻底消灭；契约成功率极低，失败者将被标记。','极高诡币 · S 级本源契约机会',NULL,10 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-07');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-08','弘法寺地下事件【鬼眼】','taboo','S','👁️','弘法寺地下','蛰伏于地下鬼域的凝视','本源诡异 ×1','寺庙下方存在一处封闭的地下鬼域，里面蛰伏着这只灵异，无数前人进入之后没能离开。','拥有十层鬼域，能够制造幻觉、冻结目标、操控空间，探查和压制能力极强。','十层鬼域层层压制，本源级诡异无法消灭，只遵循自身规则；契约近乎死局。','极高诡币 · S 级本源契约机会',NULL,20 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-08');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-09','富仁商场事件【无头鬼影】','taboo','S','🌑','富仁商场 & 黄岗村','藏在影子里的无头轮廓','本源诡异 ×1','商场持续有人莫名消失，影子里面藏着杀机；后续在黄岗村，这片灵异扎根在村落之中。','潜藏在影子中偷袭，能够吞噬别的灵异，夺取对方的能力。','能吞噬灵异并夺取能力，本源级诡异无法消灭，契约等于与虎谋皮。','极高诡币 · 能力吞噬型本源契约机会',NULL,30 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-09');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-10','黄岗村事件【鬼差】','taboo','S','⚰️','黄岗村','灵堂棺椁滋生的差役','本源诡异 ×1','村落灵堂的棺椁滋生灵异，整座村子成为它的活动范围，进入村子就会落入循环。','单独行动的人更容易遭到袭击，可以吞噬灵异碎片不断变强，压制其他诡异。','会吞噬灵异碎片变强并压制其他诡异，本源级无法消灭；结伴而行或有一线生机。','极高诡币 · S 级本源契约机会',NULL,40 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-10');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-11','旧民国邮局事件【鬼邮局】','taboo','S','📮','旧民国邮局','深夜徘徊的信使','中立大型灵异区域','一处中立的大型灵异区域，常年有信使徘徊，可以接取任务换取线索与灵异物品，但代价沉重。','六点熄灯，熄灯之后全部规则解锁；依靠信件、地址运行，交易伴随着巨大风险。','中立区域，以信件与地址运行；接取任务换取线索与灵异物品，代价沉重、无善意可言。','线索 · 灵异物品 · 沉重代价',NULL,50 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-11');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-12','桃源古宅事件【鬼画】','taboo','S','🖼️','桃源古宅','画中世界的傀儡','本源诡异 ×1','民国古宅之中挂着一幅古画，画内自成世界，很多进去的人再也没有走出来。','将人和灵异拉入画中的世界，制造傀儡，不断吞噬扩张画里的鬼域。','被拉入画中者多沦为傀儡，本源级无法消灭，只遵循画中规则。','极高诡币 · S 级本源契约机会',NULL,60 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-12');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-13','黑水湖事件【鬼湖】','taboo','S','🌊','黑水湖','湖底棺椁与沉水之力','本源诡异 ×1','一片常年平静的黑水湖泊，湖底埋藏棺椁，靠近湖边的人经常无故失踪。','湖水具备隔离、封存灵异的效果，同时会拉扯靠近者沉入水底，持续侵蚀闯入者。','湖水可封存灵异、持续侵蚀闯入者，本源级无法消灭；靠近即危险。','极高诡币 · 封存型本源契约机会',NULL,70 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-13');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-14','大昌市阴霾事件【饿死鬼】','taboo','S','🌫️','大昌市','阴霾中成长的饥饿厉鬼','本源诡异 ×1','整座城市被黑色阴霾覆盖，阴霾之中的灵异不断成长，城内危机四起。','可以标记目标，依靠声音追杀，完全成型之后笼罩全城，吞噬其他灵异壮大自己。','成型后笼罩全城、吞噬灵异，本源级无法消灭；须在其完全成型前动手。','极高诡币 · S 级本源契约机会',NULL,80 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-14');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-15','灵异班车事件【鬼公交】','taboo','A+','🚌','灵异班车','无站点的移动车厢','移动灵异通道','一辆没有固定站点的公交，来回穿梭在现实和各个鬼域之间，搭上它不知道会被送往何处。','上车就要遵守车上的规矩，一旦违规就会触发死亡规律，它本身是移动的灵异通道。','本身是移动的灵异通道，遵守车上规矩才有活路；无法消灭，只遵循车内规则。','高诡币 · 跨鬼域通道通行机会',NULL,90 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-15');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`) SELECT 'R-16','陈家庄事件【半面尸】','taboo','S','🎭','陈家庄','半张腐烂面孔的尸影','本源诡异 ×1','陈家庄一带的灵异源头，半面尸游荡其间，凡与它照面、遭其攻击的人无一幸免。','被它攻击命中，目标全部能力、灵异威力削减一半；并且目标驾驭的所有厉鬼都会变成虚假幻象，仅存外形，无法释放任何真实灵异力量。诡异无法消灭，只遵循自身规则。','本源级诡异无法消灭，只遵循自身规则；一旦被命中，能力与所驭厉鬼皆成虚妄。','极高诡币 · S 级本源契约机会',NULL,100 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-16');
+-- 关联具名鬼到探查委托（供进入副本用）
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='第七高中事件【敲门鬼】· 探查' LIMIT 1) WHERE `code`='R-07';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='弘法寺地下事件【鬼眼】· 探查' LIMIT 1) WHERE `code`='R-08';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='富仁商场事件【无头鬼影】· 探查' LIMIT 1) WHERE `code`='R-09';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='黄岗村事件【鬼差】· 探查' LIMIT 1) WHERE `code`='R-10';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='旧民国邮局事件【鬼邮局】· 探查' LIMIT 1) WHERE `code`='R-11';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='桃源古宅事件【鬼画】· 探查' LIMIT 1) WHERE `code`='R-12';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='黑水湖事件【鬼湖】· 探查' LIMIT 1) WHERE `code`='R-13';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='大昌市阴霾事件【饿死鬼】· 探查' LIMIT 1) WHERE `code`='R-14';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='灵异班车事件【鬼公交】· 探查' LIMIT 1) WHERE `code`='R-15';
+UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='陈家庄事件【半面尸】· 探查' LIMIT 1) WHERE `code`='R-16';
 
 -- ============================================================
 -- 鬼当铺·所求清单（提出所求 → 对等任务；价值越高任务越难）

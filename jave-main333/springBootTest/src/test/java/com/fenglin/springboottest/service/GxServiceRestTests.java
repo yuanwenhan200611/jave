@@ -21,9 +21,10 @@ class GxServiceRestTests {
     void setUp() {
         statusMapper = mock(GxStatusMapper.class);
         service = new GxService(mock(GxCodexMapper.class), mock(GxCommissionMapper.class),
-                mock(GxUserCommissionMapper.class), mock(GxRelicMapper.class), mock(GxSupplyMapper.class),
-                mock(GxInventoryMapper.class), mock(GxFacilityMapper.class), statusMapper,
-                mock(GxRecordMapper.class), mock(GxSearchHistoryMapper.class));
+                mock(GxUserCommissionMapper.class), mock(GxRelicMapper.class), mock(GxTamedMapper.class),
+                mock(GxSupplyMapper.class), mock(GxInventoryMapper.class), mock(GxFacilityMapper.class), statusMapper,
+                mock(GxRecordMapper.class), mock(GxSearchHistoryMapper.class), mock(GxRealmMapper.class),
+                mock(GxPawnWishMapper.class), mock(GxPawnTradeMapper.class));
         status = new GxStatus();
         status.setUsername("tester");
         status.setErosion(30);

@@ -26,6 +26,7 @@
       </div>
       <p v-if="puzzle.complete" class="balance-good">制衡闭环已成：三对相对诡异互相牵制，平衡稳定。</p>
       <p v-else class="balance-tip">凑齐 火↔影 / 时↔梦 / 血↔雾 中的每一对，可点亮一格拼图、降低侵蚀增速。</p>
+      <p v-if="balance.manuscriptCut > 0" class="balance-good">📜 王小明手稿常驻生效：每回合侵蚀增速额外 -{{ balance.manuscriptCut }} 点。</p>
     </section>
 
     <!-- 侵蚀增速警告 -->
@@ -93,10 +94,14 @@
       <div v-else class="assist-grid">
         <div v-for="a in data.assists" :key="a.id" class="assist-item">
           <span class="assist-icon">{{ a.icon }}</span>
-          <div><b>{{ a.name }}</b><span>持有 ×{{ a.quantity }}</span></div>
+          <div>
+            <b>{{ a.name }}</b>
+            <span class="assist-effect" v-if="assistEffect(a.name)">{{ assistEffect(a.name) }}</span>
+            <span>持有 ×{{ a.quantity }}</span>
+          </div>
         </div>
       </div>
-      <p class="assist-hint">提示：王小明·精神稳定器 与 鬼当铺·镇魂鬼墨 均可在据点购买。驾驭失败的概率始终很高，道具只能提高胜算、无法保证成功。</p>
+      <p class="assist-hint">提示：驭鬼契机 无法通过据点购买，只能在鬼当铺以对等任务换来。驾驭失败的概率始终很高，道具只能提高胜算、无法保证成功（成功率封顶 90%）。</p>
     </section>
 
     <!-- 动用力量二次确认 -->
@@ -135,6 +140,16 @@ const puzzle = computed(() => data.value.puzzle || {})
 const balance = computed(() => data.value.balance || {})
 const exertTarget = ref(null)
 const busy = ref(false)
+
+/** 驭鬼辅助道具真实效用（与后端 GxService.tameGhost / balanceOf 一致） */
+function assistEffect(name) {
+  const n = name || ''
+  if (n.includes('契机')) return '驾驭成功率 +40% · 反噬减免 18（一次性）'
+  if (n.includes('鬼墨')) return '驾驭成功率 +25% · 反噬减免 12'
+  if (n.includes('稳定器')) return '驾驭成功率 +18% · 反噬减免 8'
+  if (n.includes('手稿')) return '常驻增益 · 每回合侵蚀增速 -2（永久）'
+  return ''
+}
 
 const RATE_LADDER = ['极低', '低', '中', '高', '极高']
 function nextRate(r) {
@@ -227,6 +242,7 @@ onMounted(load)
 .assist-item div { display: flex; flex-direction: column; gap: 3px; }
 .assist-item b { font-size: 12px; color: var(--text-soft); font-weight: 500; }
 .assist-item span { font-size: 10px; color: var(--text-dim); }
+.assist-effect { color: var(--success) !important; font-size: 9.5px !important; }
 .assist-hint { margin-top: 12px; font-size: 10px; line-height: 1.7; color: var(--text-dim); }
 
 /* 动用力量确认 */
