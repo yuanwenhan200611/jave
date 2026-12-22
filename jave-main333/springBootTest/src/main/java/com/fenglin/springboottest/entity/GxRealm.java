@@ -41,6 +41,16 @@ public class GxRealm {
     private String contractHint;
     /** 回报说明 */
     private String rewardDesc;
+    /** 别名 / 俗称 */
+    private String alias;
+    /** 类别（如：民俗类 · 废弃纺织仓库） */
+    private String category;
+    /** 已登记生还率（禁忌区展示，如 0.3%） */
+    private String survivalRate;
+    /** 高额回报条目，用 | 分隔（禁忌区展示） */
+    private String rewards;
+    /** 危险度 0-100（进度条） */
+    private Integer danger;
     /** 关联委托 id（进入副本用） */
     private Long commissionId;
     /** 排序 */

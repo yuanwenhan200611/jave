@@ -7,14 +7,15 @@ export default defineConfig({
   base: './',
   plugins: [vue(), viteSingleFile()],
   server: {
-    // 监听局域网 IP，使同一网络内其他设备可访问；改 IP 时同步 application.properties / start.bat
-    host: '192.168.68.32',
+    // 监听所有网卡（0.0.0.0）：本机用 localhost 访问，局域网用当前实际 IP 访问
+    // 不写死 IP，避免换网络/重置后 IP 变化导致 EADDRNOTAVAIL 起不来
+    host: true,
     port: 5173,
     open: false,
-    // 开发环境代理：前端 /api 请求转发到 Spring Boot 后端（192.168.68.32:8081）
+    // 开发环境代理：前端 /api 请求转发到本机 Spring Boot 后端
     proxy: {
       '/api': {
-        target: 'http://192.168.68.32:8081',
+        target: 'http://127.0.0.1:8081',
         changeOrigin: true
       }
     }

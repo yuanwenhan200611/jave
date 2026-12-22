@@ -18,7 +18,7 @@ jave-main/
 ├── login-vue/           # 前端：Vue3 + Vite6
 │   ├── package.json     # 仅 vue / @vitejs/plugin-vue / vite / vite-plugin-singlefile
 │   ├── package-lock.json
-│   ├── vite.config.js   # host 192.168.68.32:5173，/api 代理到 http://192.168.68.32:8081
+│   ├── vite.config.js   # host: true(0.0.0.0):5173，/api 代理到 http://127.0.0.1:8081
 │   └── src/...
 └── springBootTest/      # 后端：Spring Boot 3.4.5 (Java 17 target)
     ├── mvnw / mvnw.cmd  # Maven Wrapper（本机没有全局 mvn，必须用这个）
@@ -31,8 +31,8 @@ jave-main/
 ```
 
 ## 关键事实（必记）
-- **前端端口 5173**，**后端端口 8081**，前后端均监听局域网 IP `192.168.68.32`（2026-11-27 改）。前端 dev 下 `/api` 代理到 `http://192.168.68.32:8081`，后端 `server.address=192.168.68.32`，CORS 允许所有来源。局域网内其他设备用 `http://192.168.68.32:5173` 访问；数据库仍走本机 `localhost:3306`，无需改。
-  → 换 IP 时**必须同步三处**：`vite.config.js`（host + proxy.target）、`application.properties`（server.address）、`start.bat`（URL）；另外确认 Windows 防火墙放行 5173/8081 入站。
+- **前端端口 5173**，**后端端口 8081**。**已不再写死局域网 IP**（2026-12-22 改）：`vite.config.js` 用 `host: true`（监听 0.0.0.0）+ 代理 `/api` → `http://127.0.0.1:8081`；`application.properties` 用 `server.address=0.0.0.0`；`start.bat` 自动打开 `http://localhost:5173`。本机直接 localhost 访问，局域网其他设备用本机当前 IP:5173 访问，换网络/换 IP 都不用再改配置。
+  → 历史坑：旧版写死 `192.168.68.32`，机器 IP 变成 192.168.64.190 后 Vite 报 `EADDRNOTAVAIL` 起不来、start.bat 等 5173 超时、浏览器不打开项目页。**别再写死任何 IP。**
 - **前端未引入 vue-router**：`App.vue` 用 `view` 状态机切换 `'login' | 'register' | 'adminLogin' | 'admin' | 'home' | 'secret' | 'skill' | 'rank' | 'forum'`，登录成功后进首页，顶部导航（共享组件 `src/components/SectNav.vue`）在宗门各页面间切换。
   现有视图：home / secret / skill / cultivation / quest / market / rank / forum / profile（SECT_VIEWS 同步维护）。
   → 新增页面时继续用 `view` 状态机，或届时再引入 vue-router（需 `npm i vue-router`）。
@@ -150,7 +150,7 @@ jave-main/
 
 ## 怎么做（标准启动流程）
 1. 双击 `start.bat`（或命令行 `start.bat`）。
-2. 它会：检查 node/java → 尝试启动 MySQL 服务（没有就跳过）→ 新窗口 `npm ci`+`npm run dev` 起前端 → 另一个新窗口 `mvnw spring-boot:run`（先离线 `-o`，失败回退在线）起后端 → 等待 5173 端口就绪后**自动打开默认浏览器**到登录页 http://192.168.68.32:5173。
+2. 它会：检查 node/java → 尝试启动 MySQL 服务（没有就跳过）→ 新窗口 `npm ci`+`npm run dev` 起前端 → 另一个新窗口 `mvnw spring-boot:run`（先离线 `-o`，失败回退在线）起后端 → 等待 5173 端口就绪后**自动打开默认浏览器**到登录页 http://localhost:5173。
 3. 关项目：双击 `pause.bat`，按端口 8081/5173 杀进程。
 
 ## 已做的“提速”优化
@@ -221,7 +221,7 @@ jave-main/
 - 10 张 `gx_` 表：codex(档案) / commission(委托) / user_commission(委托记录) / relic(诡物) / supply(物资目录) / inventory(仓库) / facility(设施) / status(状态) / record(个人记录) / search_history(搜索历史)。
 - **脚本自带 CREATE DATABASE + USE login_db**（别删，否则 No database selected）。
 - 幂等（CREATE IF NOT EXISTS + INSERT ... WHERE NOT EXISTS），种子：13 档案 / 5 委托 / 5 物资 / 4 诡物 等。
-- 前端代理 /api→192.168.68.32:8081，与旧模块一致。
+- 前端代理 /api→127.0.0.1:8081，与旧模块一致。
 
 ### 验证记录（2026-12-14）
 - 后端 `mvnw.cmd -o -q -DskipTests compile` 通过；6 模块全部 GET/POST 接口实测 200，业务校验生效。
@@ -317,3 +317,63 @@ jave-main/
 - SQL 施用幂等无报错：realm=10（5/1/4）、wish=4、trade=1（admin 演示）。
 - 端到端（临时账号，已清理）：提出所求生成对等任务（W-01「取墨」D）、重复提出被拒、诡币不足被拒；履约侵蚀+2/返还定金×2/重复结算被拒；违约侵蚀+14/定金不退；进入探索未接取被拦、接取后进副本成功、attempted=true、ongoing 正确。
 - 关键约定：新增鬼域=加 `gx_realm` 种子（zone 决定分区，commission_id 关联委托进入副本）；新增所求=加 `gx_pawn_wish` 种子（价值→任务难度/代价正相关）；改状态标记逻辑在 `GxService.realmsOverview`。
+
+## 【2026-12-22】探索与委托分离（探索事件不进委托页）
+- 规则：`gx_realm.commission_id` 指向的委托是「探索鬼域」进入副本的载体，**不在委托页展示**。
+  `GxService.realmLinkedCommissionIds()` 统一取这些 id；`commissions()` / `riskCounts()` 用 `notIn` 排除，`commissionHistory()` 内存过滤后取 50 条。
+- 现状：`gx_commission` 共 20 条，其中 15 条（R-01~05、R-07~16）被探索关联；委托页只剩 5 条（id 2/3/4/7/9）。
+- 新增委托若要在委托页出现，**不要**被任何 gx_realm.commission_id 引用；新增探索鬼域必须挂 commission_id（探索页据此自动接取+进副本）。
+
+## 【2026-12-22】委托/探索事件原著化扩充（《神秘复苏》）
+用户要求：委托事件与探索可探索鬼域各多加事件，且所有事件都取材自《神秘复苏》（《恐怖复苏》，佛前献花著）原著/同人；旧版非原著事件（写字楼、电梯、站台、回声教室、枯井、走廊门、地铁、长明公寓、电台、殡仪馆）全部替换。
+
+### 事件结构（sql/gx_db.sql，幂等，start.bat 自动施用）
+- `gx_commission` 共 26 条，三段：
+  1) **委托页事件 8 条**（不关联任何 gx_realm，只在委托页出现）：21 城东网吧·敲门录音(C)、22 大昌市妇幼保健院·夜半婴啼(C)、23 民国古宅·鬼橱交易(B)、24 老城区夜路·鬼喊人(B)、25 凯撒大酒店·十三号房(A)、26 凯撒大酒店·停不下的八音盒(A)、27 荒岭鬼宅·干尸新娘(S)、28 东海·幽灵船(S)。
+  2) **探索探查委托 8 条**（标题 `…· 探查`，被下方 explore 鬼域引用，委托页自动隐藏）：29 鬼绳、30 鬼手、31 人偶娃娃、32 鬼镜、33 报纸鬼、34 人头气球、35 哭坟鬼、36 鬼衣。
+  3) 原有禁忌探查 10 条（id 11~20，敲门鬼/鬼眼/无头鬼影/鬼差/鬼邮局/鬼画/鬼湖/饿死鬼/鬼公交/半面尸）。
+- `gx_realm`：explore 8 条（R-01~R-05 西郊仓库/航班/九栋301/民国旧宅/大京市酒店 + R-17~R-19 中山市人头气球/小春市荒岭哭坟鬼/老城区寿衣铺鬼衣，均带 commission_id）；pawn 1（R-06 鬼当铺）；taboo 10（R-07~R-16）。共 19。
+- `gx_codex`（全局 owner IS NULL）：GX-015~GX-030 对应 16 只原著诡异；GW-001 鬼橱 / GW-002 鬼镜（原著灵异物品）；AJ-001 大昌市第七中学·鬼敲门事件 / AJ-002 鬼邮局·送信事件 / AJ-003 大昌市·鬼湖事件（原著案件卷宗）；另有 BJ-001~003 笔记。旧的 GX-001~014、旧 AJ/GW 不原著条目已从 SQL 移除并 DELETE 清理。
+- 演示数据同步：`gx_record` 改为「完成首次鬼域收容」；`gx_user_commission` 示例改为 `城东网吧 · 敲门录音`（C/收容成功）；鬼当铺 W-01~04 任务文案改为原著地点。
+
+### 后端（16 个新副本 domain key）
+- `GxDomainTemplates`：新增 16 个 Domain（均 6 场景 entrance/normal/danger/normal/relic/exit、3 条 rules、每条 rules 下标至少 1 条线索指向（`Clue.ruleIdx` 覆盖 0..2）+ 若干中性 -1、1 个 relic、1 个 trade）与 `keyForCommission` 16 条关键词（放在 10 个具名厉鬼之前、通用兜底之前）：
+  `guisheng`鬼绳、`guishou`鬼手、`renou`人偶娃娃、`guijing`镜中鬼、`baozhi`报纸鬼、`qiqiu`人头气球、`kufen`哭坟鬼、`shouyi`鬼衣、`knockrec`敲门录音、`guiying`鬼婴、`guichu`鬼橱、`kaisa`柴刀鬼、`musicbox`鬼钢琴、`xinniang`干尸新娘、`youling`幽灵船船长、`hanren`鬼喊人。
+- `GxRealmKeys.keyForRealm` 同步同样 16 条关键词，**顺序必须与 keyForCommission 一致**（两处改一处漏改会导致探索页「契约收服」标记错位）。
+- `GxTameCatalog`：新增 16 只对应可驾驭诡异（key 与 domain key 一一对应），共 37 条（36 具名 + generic 兜底）。
+- 新增副本模板务必保证 clue 覆盖全部 rules 下标（GxDomainService 随机 trueOrig 取关键线索）。
+
+### 验证记录
+- `mvnw.cmd -o "-Dmaven.test.skip=true" compile` BUILD SUCCESS；SQL 连续施用两次幂等无错。
+- 接口实测（username=test，测完已还原 test 数据）：`/api/gx/commissions` 返回 8 条委托页事件；`/api/gx/commission/risk-counts` = {C:2,B:2,A:2,S:2}；`/api/gx/realms` explore 8 / pawn 1 / taboo 10，8 个 explore 均带 commissionId。
+- 16 个新事件逐个 accept→enter→evacuate：domainKey 全部匹配预期、ghostName 正确、6 场景/3 规则选项、trueOrig 随机正常。
+- 完整链路（鬼绳 R-01）：搜证 7 条线索（仅 c3a keyClue=1 指向真规则）→ deduce 正确 → contain「收容成功」→ 得诡物「金箔绳结」入仓库、explore cleared=true。
+- 已知小坑：`gx_user_commission` 唯一键 `uk_gx_uc_active` 对 (username, commission_id, outcome) 生效，同一委托重复撤离会撞 `撤离` 记录的唯一键（测试重复进入时出现，属既有约束）。
+
+## 【2026-12-22】探索页按参考页风格改版（探索鬼域 · 灵异档案）
+用户参考 `4mrxa82cnxu3t.doubao.link/app/app_17m7cyq8bqr`（「探索鬼域·神秘复苏灵异档案」），要求先按它的视觉风格改探索页。
+
+### 数据层：`gx_realm` 新增 5 列（沿用已有幂等加列套路）
+- `sql/gx_db.sql`：`CREATE TABLE gx_realm` 内新增
+  `alias VARCHAR(64)` 别名/俗称、`category VARCHAR(48)` 类别（如「民俗类 · 废弃纺织仓库」）、`survival_rate VARCHAR(16)` 已登记生还率、`rewards VARCHAR(400)` 高额回报（`|` 分隔）、`danger INT` 危险度 0-100。
+- 建表后 5 段 `SET @gx_rm_a..e := (SELECT COUNT(*) FROM information_schema.COLUMNS …)` + `PREPARE gx_rm_stmt … EXECUTE … DEALLOCATE` 幂等 ALTER（列已存在则 `SELECT 1`）。
+- 文件末尾（R-16 `commission_id` 之后）追加「鬼域档案补充字段」幂等 UPDATE：explore 8 条只设 alias/category/danger（如 R-01 绳垛索命/民俗类 · 废弃纺织仓库/32）；pawn R-06 长明巷柜台/中立类 · 两界之间/60；taboo R-07~R-16 另设 survival_rate（0.1%~3.5%）与 rewards（3 条 `|` 分隔）。
+- `GxRealm.java` 加 `alias/category/survivalRate/rewards/danger`（`@Data`）；`GxService.realmToMap()` 追加 `alias / category / survivalRate / rewards / danger`（`commissionId` 原本就有）。改完需 `mvnw.cmd -o "-Dmaven.test.skip=true" compile`。
+
+### 前端：`login-vue/src/components/ExplorePage.vue` 整文件重写（参考页风格）
+- 不再沿用 `gx-page`/`global.css` 的冷灰档案风，页面自带 scoped 变量：`--ex-bg:#050505`、`--ex-paper:#e9e4d8`、`--ex-red:#a8171b`、`--ex-red-b:#ff4136`、`--ex-green:#72ffb6`、`--ex-gold:#d6b06a`；字体 `--ex-serif(Noto Serif SC…)`、`--ex-display(ZCOOL XiaoWei)`、`--ex-brush(Ma Shan Zheng→STKaiti/KaiTi 回退)`、`--ex-latin(Cinzel)`（未引外链字体，靠系统回退）。
+- 根 `.explore-page` 用 `width:100vw; margin-left:calc(50% - 50vw); overflow-x:clip` 破出 `App.vue` 的 `wrap.is-home` 1280px；**100vw 含纵向滚动条宽度（约 15px）会多出 8px 横向可滚动**，故补 `:global(html:has(.explore-page)), :global(body:has(.explore-page)) { overflow-x: hidden; }`（不污染其他页）。
+- 质感层：`.ex-progress`（`scaleX(progress)` 滚动进度，z-index 46）、`.ex-grain`（feTurbulence 噪点 7% overlay + `grainShift`）、`.ex-vignette` 暗角、`.ex-ash` 16 颗飘灰（`ashUp`）；`.ex-mask` 弹层 z-index 60。
+- 三分区由 `activeZone` ref 切换（`goZone()` 切换后滚到 `.ex-sec`）：`explore` 可探索鬼域 / `pawn` 鬼当铺 / `taboo` 禁忌高危鬼域；HERO 有三条 IRON LAW、三个 `.portal`（`zones` 常量，`data-acc=grey|green|red`）、诡币/侵蚀钱包直接读 `data.coins` / `data.erosion`。
+- 壹 `s-explore`：`giant-num 01` + `sec-head` + `.chips` + `.stats` 四格（`pad()`、`totalGhosts()` 解析 `ghostCount` 的 ×N、`riskRange()`、综合风险）；`.domains` 三列 `.domain` 卡（`GH-01`、`.badge` 由 `gradeCls(riskLevel)` → c/b/a/s/d/t、`h3` 用 `clamp(18px,1.5vw,21px)+text-wrap:balance` 保证 8 个标题 1440 下均单行、`.alias` 用新字段、`.stamp 已收服`）。
+- 贰 `s-pawn`：`pawn-lore` + `.pawn-rules`（`principles` 四条）→ `.counter`（角框、`lantern-dot`）两栏：左 `.ptabs`（`wishTabs` 线索/契机/灵异物品）+ `.opt` 卡；右 `.paper`「典当契」（`paper-rows` 十行 `.prow`，`diff-bars` 5 格用 `riskBars()`，`stemLabel()` 丁/丙/乙/甲/绝等，`seal-tier` 印，`btn-sign` → `gxPawnRequest`，`btn-reset` 清空）；下方 `.signed-wrap` 账簿（`signed-row`，待履约可「完成履约/违约」→ `gxPawnSettle`）。`wishTab` 默认「线索」并在 `load()` 里校正到存在的类别。
+- 叁 `s-taboo`：红标题 + `.chips (.hot)` + `.warn-strip`（斜纹警示带）+ `.forbids` 单列横卡 `.forbid`（grid 290/1fr/230）：左 `forbid-code/forbid-name(ghostShort 取【】内)/forbid-rating/forbid-event + forbid-alias`（事件名、别名、类别各占一行，避免「｜」行末断行）；中 `forbid-desc` + `.rewards`（`tabooRewards()` 拆 `|`，回退 `rewardDesc`）；右 `surv` + `danger-bars`（10 格 `n <= Math.round(danger/10)`）+ `btn-forbid`（→ `askEnterTaboo` 弹确认）；末尾 `s03-outro` + `seal-feng 封`。
+- 弹层：`.ex-mask > .ex-modal.dm` 鬼域档案（`ruleHint/contractHint/rewardDesc/ghostCount`，生还率+危险度）；`.ex-modal.modal-forbid` 禁忌确认（杀人规则/高额回报/警告，`btn-hold` 仍然进入 → `confirmTaboo()`）。
+- 业务逻辑全保留：`doEnter` 未接取先 `gxAcceptCommission` → `gxDomainEnter` → `inject('enterDomain')`；`settle()` 调 `gxPawnSettle`。`SectNav` 仍嵌在 `.ex-topnav`，用 `:deep(.navbar/.nav-title/.nav-links li.active/::after)` 调成宣纸色+红下划线。
+- 响应式：≤1080 `.forbid` 单列、`forbid-right` 横排；≤960 `.domains` 两列、`.portals` 单列、`.pawn-lore/.counter-body` 单列；≤640 卡片单列、`.stats` 两列、典当契缩小、`btn-sign` 满宽、`.forbid-right` 改为 `justify-content:flex-start`；`prefers-reduced-motion` 关动效。
+
+### 验证方式（本机无 agent-browser，可复用）
+- 用系统 Chrome `C:\Program Files (x86)\Google\Chrome\Application\chrome.exe --headless=new --remote-debugging-port=9333 --user-data-dir=<tmp>` + Node22 内置 `WebSocket` 直连 CDP（`/json/list` → `Runtime.evaluate` 填登录表单 `test/123456` 点提交 → 点 `.nav-links li` 文本「探索」→ `Page.captureScreenshot`），**Chrome 必须与脚本在同一次 shell 调用里启动**（工具退出会连带杀掉后台进程）。
+- 实测 1440/900/390 三档：控制台无异常；`scrollX` 强制横滚保持 0、`docW == clientW`；8 个探索卡标题均 1 行；鬼当铺空态/典当契/账簿、禁忌横卡、两个弹层、手机端契约与禁忌卡均正常。
+- 数据层核对：`GET /api/gx/realms?username=test` 的 `data.explore/pawn/taboo` 均带 `alias/category/danger`，taboo 另带 `survivalRate/rewards`；wishes 4 条（灵异物品 2、线索 1、契机 1），trades 0，coins 500，erosion 9。
+- `npm run build` 通过：`dist/index.html 366.61 kB`（singlefile）。

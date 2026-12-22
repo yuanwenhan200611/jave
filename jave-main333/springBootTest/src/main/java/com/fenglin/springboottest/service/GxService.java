@@ -262,10 +262,26 @@ public class GxService {
     //  二、任务页
     // ==========================================================
 
-    /** 委托列表（按危险等级筛选），附带我的进行中状态 */
+    /**
+     * 探索页（gx_realm）关联的委托 id 集合。
+     * 这些委托只是「探索鬼域」进入副本的载体（gx_realm.commission_id 指向它们），
+     * 属于探索页的事件，**不在委托页展示**：委托列表 / 等级计数 / 委托历史都要排除。
+     */
+    private Set<Long> realmLinkedCommissionIds() {
+        return realmMapper.selectList(new LambdaQueryWrapper<GxRealm>()
+                        .select(GxRealm::getCommissionId)
+                        .isNotNull(GxRealm::getCommissionId)).stream()
+                .map(GxRealm::getCommissionId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    /** 委托列表（按危险等级筛选），附带我的进行中状态；探索鬼域事件不计入委托 */
     public Map<String, Object> commissions(String username, String risk) {
+        Set<Long> exploreIds = realmLinkedCommissionIds();
         LambdaQueryWrapper<GxCommission> qw = new LambdaQueryWrapper<GxCommission>()
                 .eq(GxCommission::getStatus, 1);
+        if (!exploreIds.isEmpty()) qw.notIn(GxCommission::getId, exploreIds);
         if (risk != null && !risk.isBlank() && RISK_ORDER.contains(risk)) {
             qw.eq(GxCommission::getRiskLevel, risk);
         }
@@ -278,7 +294,9 @@ public class GxService {
                     new LambdaQueryWrapper<GxUserCommission>()
                             .eq(GxUserCommission::getUsername, username)
                             .eq(GxUserCommission::getOutcome, "进行中"));
-            ongoing = mine.stream().map(GxUserCommission::getCommissionId).collect(Collectors.toSet());
+            ongoing = mine.stream().map(GxUserCommission::getCommissionId)
+                    .filter(id -> id != null && !exploreIds.contains(id))
+                    .collect(Collectors.toSet());
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("list", list);
@@ -286,12 +304,15 @@ public class GxService {
         return data;
     }
 
-    /** 危险等级计数 */
+    /** 危险等级计数（只统计真正的委托，排除探索鬼域关联的委托） */
     public Map<String, Long> riskCounts() {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (String r : RISK_ORDER) counts.put(r, 0L);
-        List<GxCommission> rows = commissionMapper.selectList(
-                new LambdaQueryWrapper<GxCommission>().eq(GxCommission::getStatus, 1));
+        Set<Long> exploreIds = realmLinkedCommissionIds();
+        LambdaQueryWrapper<GxCommission> qw = new LambdaQueryWrapper<GxCommission>()
+                .eq(GxCommission::getStatus, 1);
+        if (!exploreIds.isEmpty()) qw.notIn(GxCommission::getId, exploreIds);
+        List<GxCommission> rows = commissionMapper.selectList(qw);
         for (GxCommission c : rows) {
             if (c.getRiskLevel() != null) counts.merge(c.getRiskLevel(), 1L, Long::sum);
         }
@@ -379,14 +400,19 @@ public class GxService {
         return data;
     }
 
-    /** 我的委托历史（全部结局） */
+    /** 我的委托历史（全部结局）：排除探索鬼域事件（探索记录只在探索页体现） */
     public List<GxUserCommission> commissionHistory(String username) {
         String name = requireUser(username);
-        return userCommissionMapper.selectList(new LambdaQueryWrapper<GxUserCommission>()
+        Set<Long> exploreIds = realmLinkedCommissionIds();
+        List<GxUserCommission> rows = userCommissionMapper.selectList(new LambdaQueryWrapper<GxUserCommission>()
                 .eq(GxUserCommission::getUsername, name)
                 .orderByDesc(GxUserCommission::getCreateTime)
                 .orderByDesc(GxUserCommission::getId)
-                .last("LIMIT 50"));
+                .last("LIMIT 200"));
+        return rows.stream()
+                .filter(r -> r.getCommissionId() == null || !exploreIds.contains(r.getCommissionId()))
+                .limit(50)
+                .collect(Collectors.toList());
     }
 
     // ==========================================================
@@ -758,6 +784,11 @@ public class GxService {
         m.put("ruleHint", r.getRuleHint());
         m.put("contractHint", r.getContractHint());
         m.put("rewardDesc", r.getRewardDesc());
+        m.put("alias", r.getAlias());
+        m.put("category", r.getCategory());
+        m.put("survivalRate", r.getSurvivalRate());
+        m.put("rewards", r.getRewards());
+        m.put("danger", r.getDanger());
         m.put("commissionId", r.getCommissionId());
         m.put("sort", r.getSort());
         return m;

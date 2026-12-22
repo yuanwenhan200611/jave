@@ -309,6 +309,11 @@ CREATE TABLE IF NOT EXISTS `gx_realm` (
   `rule_hint`     VARCHAR(300) DEFAULT '' COMMENT '杀人规则提示',
   `contract_hint` VARCHAR(300) DEFAULT '' COMMENT '契约收服说明',
   `reward_desc`   VARCHAR(300) DEFAULT '' COMMENT '回报说明',
+  `alias`         VARCHAR(64)  DEFAULT '' COMMENT '别名/俗称',
+  `category`      VARCHAR(48)  DEFAULT '' COMMENT '诡异类别（如：民俗类 · 废弃仓库）',
+  `survival_rate` VARCHAR(16)  DEFAULT '' COMMENT '已登记生还率（禁忌区展示）',
+  `rewards`       VARCHAR(400) DEFAULT '' COMMENT '高额回报条目，用 | 分隔（禁忌区展示）',
+  `danger`        INT          NOT NULL DEFAULT 0 COMMENT '危险度 0-100（进度条）',
   `commission_id` BIGINT       DEFAULT NULL COMMENT '关联委托 id（进入副本用）',
   `sort`          INT          NOT NULL DEFAULT 0,
   `status`        TINYINT      NOT NULL DEFAULT 1,
@@ -317,6 +322,42 @@ CREATE TABLE IF NOT EXISTS `gx_realm` (
   KEY `idx_gx_realm_zone` (`zone`),
   UNIQUE KEY `uk_gx_realm_code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='诡异复苏-探索鬼域目录';
+
+-- 兼容老库：幂等补列（探索卡片档案/禁忌区生还率/回报/危险度）
+SET @gx_rm_a := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_realm' AND COLUMN_NAME='alias');
+SET @gx_rm_sql := IF(@gx_rm_a=0,
+  'ALTER TABLE `gx_realm` ADD COLUMN `alias` VARCHAR(64) DEFAULT '''' COMMENT ''别名/俗称''',
+  'SELECT 1');
+PREPARE gx_rm_stmt FROM @gx_rm_sql; EXECUTE gx_rm_stmt; DEALLOCATE PREPARE gx_rm_stmt;
+
+SET @gx_rm_b := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_realm' AND COLUMN_NAME='category');
+SET @gx_rm_sql := IF(@gx_rm_b=0,
+  'ALTER TABLE `gx_realm` ADD COLUMN `category` VARCHAR(48) DEFAULT '''' COMMENT ''诡异类别''',
+  'SELECT 1');
+PREPARE gx_rm_stmt FROM @gx_rm_sql; EXECUTE gx_rm_stmt; DEALLOCATE PREPARE gx_rm_stmt;
+
+SET @gx_rm_c := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_realm' AND COLUMN_NAME='survival_rate');
+SET @gx_rm_sql := IF(@gx_rm_c=0,
+  'ALTER TABLE `gx_realm` ADD COLUMN `survival_rate` VARCHAR(16) DEFAULT '''' COMMENT ''已登记生还率''',
+  'SELECT 1');
+PREPARE gx_rm_stmt FROM @gx_rm_sql; EXECUTE gx_rm_stmt; DEALLOCATE PREPARE gx_rm_stmt;
+
+SET @gx_rm_d := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_realm' AND COLUMN_NAME='rewards');
+SET @gx_rm_sql := IF(@gx_rm_d=0,
+  'ALTER TABLE `gx_realm` ADD COLUMN `rewards` VARCHAR(400) DEFAULT '''' COMMENT ''高额回报条目''',
+  'SELECT 1');
+PREPARE gx_rm_stmt FROM @gx_rm_sql; EXECUTE gx_rm_stmt; DEALLOCATE PREPARE gx_rm_stmt;
+
+SET @gx_rm_e := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='gx_realm' AND COLUMN_NAME='danger');
+SET @gx_rm_sql := IF(@gx_rm_e=0,
+  'ALTER TABLE `gx_realm` ADD COLUMN `danger` INT NOT NULL DEFAULT 0 COMMENT ''危险度 0-100''',
+  'SELECT 1');
+PREPARE gx_rm_stmt FROM @gx_rm_sql; EXECUTE gx_rm_stmt; DEALLOCATE PREPARE gx_rm_stmt;
 
 -- ------------------------------------------------------------
 -- 14. 鬼当铺·所求清单（提出所求之物 → 匹配对等难度的任务）
@@ -372,73 +413,83 @@ CREATE TABLE IF NOT EXISTS `gx_pawn_trade` (
 -- 种子数据（判重插入，可反复执行）
 -- ============================================================
 
--- ---------- 档案总表：诡异图鉴 ----------
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-001','午夜电梯','诡异','B','🛗','只在凌晨 3:33 停靠负一层的电梯。','规则：登上电梯后，若提示音响起三次，请勿回头。若你在镜中看见多出的人影，按住开门键直到它离开。负一层不存在任何楼层标识，切勿走出。','电梯,镜像,凌晨',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-001');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-002','红衣站台','诡异','A','🚉','末班车总是多停一站，站台上站满不说话的红衣人。','规则：不要与红衣人对视。若有人问你"几点了"，把手表的指针拨慢三分钟再回答。听到广播念你的名字时，立即蹲下数到十。','站台,末班车,红衣',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-002');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-003','走廊尽头的门','诡异','C','🚪','每层楼的走廊尽头都会多出一扇门，编号是房间号的两倍。','规则：不要尝试打开与自己房间号对应的那扇门。若门自己开了，说明里面"东西"已经出来了，立刻远离并报告收容局。','走廊,门,编号',0
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-003');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-004','回声教室','诡异','D','🏫','空教室里传来齐声朗读，但桌椅上空无一人。','规则：进入后不看讲台。若朗读声叫到你的名字，用手指堵住耳朵，直到声音消失。切勿回应。','教室,回声,朗读',0
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-004');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-005','井底来客','诡异','S','🕳️','枯井深处传来叫他名字的声音，井水却在一个月内上涨了十米。','规则：绝不可向井内张望超过三秒。任何应答都会被视为"邀约"。收容等级 S，非 S 级调查员禁止接近。','井,邀约,高危',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-005');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-006','深夜电台','诡异','A','📻','停播多年的频率在凌晨自动开机，接起没有号码的来电。','规则：主持人念到名字就关掉收音机；问你点什么歌一律挂断；听见自己的声音从喇叭里传出，捂耳离开。点播的歌都唱给当日失踪者。','电台,点歌,来电',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-006');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-007','走廊尽头的门','诡异','C','🚪','每层楼走廊尽头都多出一扇门，门牌是房号的两倍。','规则：门牌号翻倍者不得开启；门若自己开了立刻远离报告；听见有人喊门牌号别应也别回头。图纸上该位置本是承重墙。','走廊,门牌,多出的门',0
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-007');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-008','空车乘员','诡异','S','🚇','13 号线在无乘客时段自行运行，车厢里坐满低头的人。','规则：有人问时间别答也别对视；满车无人抬头就下一站下车；报出不存在的站名时闭眼数到十。与案件 AJ-003 关联。','地铁,空车,末班',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-008');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-009','窥灯者','诡异','B','💡','长明公寓 404 的灯从未熄灭，搬走的人都说被注视。','规则：门自己开缝别往里看；灯灭时闭眼数到二十等灯亮；听见屋内喊名字别应答。','公寓,灯光,窥视',0
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-009');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-010','守夜人','诡异','B','🕯️','殡仪馆冷藏柜第七具每晚自行回来，第六格永远空着。','规则：不开第六格；听见敲击别回应别停步；看见多出的第七具别看脸，转身报告。','殡仪,冷藏,清点',0
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-010');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-011','镜中梳妆者','诡异','A','🪞','旧宅梳妆镜里的人会比本体多梳一下，且从不回头。','规则：镜中人抬手时不可跟着抬手；它梳到第二十一下必须闭眼；听见背后梳理声勿回头。能力（驾驭后）：镜面折影，可短暂替身挡下一次致命侵蚀。制衡属性：时。','镜,梳妆,替身,时',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-011');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-012','雨夜撑伞人','诡异','B','☂️','雨夜路口站着一位撑黑伞的人，伞下没有脚。','规则：它对视超过三秒就会跟到家；接受它的伞等于邀约；雨停前勿回头。能力（驾驭后）：聚雨成幕，遮蔽感应类诡异的锁定。制衡属性：影。','雨,黑伞,遮蔽,影',0
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-012');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-013','午夜代驾','诡异','A','🚗','空车自己停靠，车门写着"只送不回"。','规则：上车后不得看后视镜；司机问去哪要报真实地址；中途听见乘客报站勿应。能力（驾驭后）：夜行规避，短时间内规避高危区域的规则判定。制衡属性：梦。','午夜,代驾,规避,梦',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-013');
-INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GX-014','病房点名者','诡异','S','🏥','凌晨护士站点名，被念到名字的病人第二天床位就空了。','规则：听见点名立刻捂住名牌；勿应答床号；点名顺序倒着数可逃过一劫。能力（驾驭后）：夺名换命，危急时以假名抵御一次致命规则。制衡属性：血。','病房,点名,夺名,血',1
-WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-014');
+-- ---------- 档案总表：诡异图鉴（旧版非原著 GX-001~014 已移除，见下方原著条目） ----------
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
 SELECT 'BJ-003','驭诡与侵蚀控制 · 王小明研究笔记','笔记','D','📓','驯服诡异从不是每分钟都安全的事——记录驾驭的成功率与反噬。','笔记：破译规则后得到的只是窗口，真正的驾驭是一次独立的豪赌。基础成功率低得令人绝望，多数尝试都以侵蚀反噬收场。王小明研究出稳定器可暂时压住反噬，鬼当铺的鬼墨能瞒过诡异的"感觉"。但记住——你每动用一次它的力量，它啃食你的速度就更快一分。唯一稳住局面的办法，是同时驾驭属性相对的诡异，让它们互相制衡，凑齐完整的拼图。','驾驭,成功率,反噬,拼图,平衡',1
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='BJ-003');
 
--- ---------- 档案总表：诡物（图鉴里的诡物介绍，与自身持有诡物区分） ----------
+
+-- ---------- 档案总表：原著/同人事件诡异（2026-12-22 新增 16 条，与委托/探索事件对应） ----------
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GW-001','噬影烛台','诡物','B','🕯️','点燃后能吞噬阴影里的东西，但火焰会记住你的体温。','能力：短时驱散低阶诡异。代价：每使用一次，体温下降 0.2℃，连续使用会导致"冷感症"。封存时须置于密闭金属盒。','烛台,驱散,代价',1
+SELECT 'GX-015','鬼绳','诡异','C','🪢','以草绳为媒介，套住脖颈便勒杀，复苏后漫天绳索索命。','规则：听见绳索拖地声立刻远离，绳圈垂到头顶前滚出三米；被草绳勒住时不可挣扎，屏息装死等它松开。弱点：黄金不受鬼力侵扰，金箔裹绳可封。出处：《神秘复苏》王岳体内鬼绳。','鬼绳,草绳,勒杀,黄金',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-015');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-016','鬼手','诡异','C','✋','飞机上掐人脖颈的无形之手，关押后可被拼接到其他鬼身上。','规则：脖颈发紧先低头护喉；听见耳边低低数数立刻离座；鬼手只在阴影里摸人，灯亮时不换座。出处：《神秘复苏》飞机鬼掐人事件。','鬼手,掐人,航班,拼图',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-016');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-017','人偶娃娃','诡异','C','🎎','301 室衣柜里的人偶，触碰触媒即被盯上，锁进柜子也会换位置。','规则：不碰它的头发与衣物；把它锁进柜子后无论听见什么都别再开门；柜里传出童谣立刻离开。破解：找到并彻底破坏人偶本体。出处：《神秘复苏》九栋 301 室人偶娃娃事件。','人偶,童谣,301,媒介',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-017');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-018','鬼镜','诡异','B','🪞','民国驭鬼者关押厉鬼的容器，镜中可留影，复活需有人接应并放出镜中一只鬼。','规则：镜中倒影先动立刻背身；镜中人数与现实不符不可再看第二眼；绝不可把手贴上镜面。出处：《神秘复苏》鬼镜、镜中鬼。','鬼镜,镜中鬼,容器,复活',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-018');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-019','报纸鬼','诡异','B','📰','染血旧报纸成精，拓印人脸、篡改记忆，一直在寻找一张「脸」。','规则：不读报上寻人启事；不在报纸空白处签名；报纸自己翻页时扣住版面立刻离开。出处：《神秘复苏》染血旧报纸、报纸鬼。','报纸,拓脸,改忆,寻人启事',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-019');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-020','人头气球','诡异','A','🎈','中山市上空成片的红气球，系住厉鬼吊离地面压制，也会把带灵异气息的人一起带走。','规则：别抬头直视气球下的东西；被盯上时收敛灵异气息装作普通人；细线缠腕不可拉扯，屏息等它松开。出处：《神秘复苏》中山市人头气球事件、红色气球。','红气球,人头气球,压制,中山市',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-020');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-021','哭坟鬼','诡异','A','🕯️','孝衣白帽、白布遮脸，跪伏坟头哭泣；哭声即必死规律，距离优先且可叠加。','规则：听见哭声立刻背离声源离开；绝不能落泪；远离哭得最响的人。它没有鬼域，恐怖程度不弱于敲门鬼。出处：《神秘复苏》第 426 章哭坟鬼上车。','哭坟鬼,哭声,叠加,遮脸布',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-021');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-022','鬼衣','诡异','B','🥻','旧寿衣成精，穿上刀枪不入、水火不侵，却持续杀死宿主直至复苏成新的鬼衣。','规则：绝不可试穿；一旦穿上别硬扯，先解开左襟第三颗衣扣；听见有人夸「合身」立刻离开。出处：《神秘复苏》鬼衣/寿衣设定。','寿衣,鬼衣,绝对防御,尸化',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-022');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-023','鬼敲门录音','诡异','C','🎧','七秒敲门声的音频版诅咒：听过即被标记，第三夜敲门鬼找上门。','规则：不外放、不戴耳机听超过一秒；听过的人当晚必须开灯、有人作伴；删净源文件前不要转发。出处：《神秘复苏》鬼敲门诅咒可通过录音传播。','敲门声,录音,诅咒传播,标记',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-023');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-024','鬼婴','诡异','C','🍼','会「长大」的灵异：一看见、二触碰、三听到、四呼吸阴霾，最终蜕变为饿死鬼。','规则：不与它对视；不让它碰到皮肤；听见啼哭别循声去找，退到有光处。趁它尚未「听见」前封锁。出处：《神秘复苏》鬼婴/饿死鬼成长四阶段。','鬼婴,四阶段,看见,触碰',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-024');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-025','鬼橱','诡异','B','🗝️','民国古董木橱，先替它做两件事，再满足你一个愿望——得一切，亦失一切。','规则：不对鬼橱说自己想要什么；它开出的条件先看清代价；愿望实现后立刻离开，别再提第二个。出处：《神秘复苏》鬼橱、两个条件换一个要求。','鬼橱,愿望,交易,两个条件',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-025');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-026','柴刀鬼','诡异','A','🪓','凯撒大酒店过道里的守门人，听见劈柴声便意味着他闻到了生人气。','规则：听见劈柴声别回头，先退进亮绿灯的房间；别在过道奔跑；别碰燃烧的绿色炉火。出处：《神秘复苏》凯撒大酒店灵异事件。','凯撒大酒店,柴刀鬼,炉火,十三号房',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-026');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-027','鬼钢琴','诡异','A','🎵','凯撒大酒店音乐厅无人自弹的黑色钢琴，曲成八音盒诅咒：曲不停不死，曲终必死。','规则：曲终前必须找到下一只八音盒；演奏中途别靠近钢琴、别碰琴键；曲中响起掌声立刻捂耳离开。出处：《神秘复苏》八音盒诅咒、鬼钢琴。','钢琴,八音盒,诅咒,凯撒大酒店',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-027');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-028','干尸新娘','诡异','S','🏮','荒岭鬼宅里凤冠霞帔的干尸新娘，招魂唤名、无视鬼域，红灯笼是它挑新郎的眼睛。','规则：不应宅内唤名；红灯笼灭后不踏进正堂；不掀盖头、不碰喜床红烛。出处：《神秘复苏》荒岭鬼宅干尸新娘（鬼新娘）。','鬼新娘,干尸新娘,招魂,红灯笼',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-028');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-029','幽灵船','诡异','S','🗺️','海雾中浮现的无灯旧船，船长寻觅接舵之人，航海图只在浮现前五分钟显现坐标。','规则：不接船长递来的船舵；雾笛响时远离船舷、别往雾里看；五分钟内按坐标撤离，过时勿再登船。出处：《神秘复苏》幽灵船事件。','幽灵船,船长,航海图,雾笛',1
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-029');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GX-030','鬼喊人','诡异','B','🪞','从不露面，只在身后用最熟悉的声音喊你名字，一回头便再也回不来。','规则：听见身后喊名绝不回头、不应声、不停步；要确认身后动静，先用镜子照，且必须站在有路灯的地方。出处：《神秘复苏》鬼喊人（身后喊名，回头必死）。','鬼喊人,喊名,回头,镜子',0
+WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GX-030');
+-- ---------- 档案总表：诡物（原著灵异物品） ----------
+DELETE FROM `gx_codex` WHERE `owner` IS NULL AND `code` IN ('GW-001','GW-002');
+INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
+SELECT 'GW-001','鬼橱','诡物','B','🗝️','民国传下的古董木橱，替它办成两件事，就能换一个愿望。','能力：以两个条件换一个要求，所求之物必会应验。代价：得一切亦失一切，愿望总会以另一种方式索回代价；不可再提第二个愿望。封存：置于无人的旧宅西厢，不向它开口。','鬼橱,愿望,交易,代价',1
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GW-001');
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'GW-002','倒走的怀表','诡物','A','⏱️','指针倒走，能回溯三分钟内的记忆，但会抹去一段真实经历作为交换。','能力：回溯时间窗口 3 分钟。代价：随机遗忘一段个人记忆。禁止连续使用两次以上。','怀表,回溯,记忆',0
+SELECT 'GW-002','鬼镜','诡物','A','🪞','民国驭鬼者留下的镜面容器，可关押厉鬼、留存倒影。','能力：把厉鬼封在镜中；镜中留影可与现实呼应。代价：镜中倒影会先于本体动作，复活需有人接应并放出镜中一只鬼；绝不可把手贴上镜面。','鬼镜,容器,关押,倒影',0
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GW-002');
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
 SELECT 'GW-003','人皮灯笼','诡物','S','🏮','用未知材质糊成的灯笼，照亮的地方会"看见"本不存在的东西。','能力：显形高阶诡异。代价：持有者会逐渐分不清自己与灯笼的"皮肤"。S 级封存，需意识锚点稳定。','灯笼,显形,高危',0
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='GW-003');
 
--- ---------- 档案总表：案件卷宗 ----------
+-- ---------- 档案总表：案件卷宗（原著事件卷宗） ----------
+DELETE FROM `gx_codex` WHERE `owner` IS NULL AND `code` IN ('AJ-001','AJ-002','AJ-003');
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'AJ-001','第七中学失踪案','案件','A','📁','三个月内七名学生失踪，监控显示他们自己走进了不存在的第八间教室。','背景：首次报警来自学生家长。现场遗留七双整齐摆放的鞋。初步判定与"回声教室"关联。结论：区域封锁，诡异等级 A。','失踪,学校,封锁',1
+SELECT 'AJ-001','大昌市第七中学 · 鬼敲门事件','案件','A','📁','一段七秒的敲门录音在城内疯传，听过的人第三夜都听见自家门被敲响。','背景：最早出现在大昌市第七中学的晚自习，随后经网络与录音扩散。敲门声共七下，听完即被标记，第三夜鬼敲门必至。规律：堵住耳朵可隔绝音频版诅咒，但真正被缠上的人逃不掉。处置：回收并销毁全部录音源文件，封锁传播链。关联诡异：敲门鬼。','大昌市,第七中学,鬼敲门,录音,敲门鬼',1
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='AJ-001');
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'AJ-002','长明公寓 404','案件','B','🏚️','租客反映 404 房的灯从未熄灭，搬走的人都说"它还在看着我"。','背景：物业拒绝进入 404。三次调查均记录到同一句低语"你回来啦"。判定：低位侵蚀型诡异附着，已在封印中。','公寓,附着,封印',0
+SELECT 'AJ-002','鬼邮局 · 送信事件','案件','A','📮','废弃邮局深夜亮灯，邮差按名单送信，收信人三日内必死。','背景：大昌市老城区一处停用多年的邮局，夜里仍有人穿着旧式邮服投递信件。信上写着收信人的名字与死期，无法拒收、无法退回。规律：不要拆信、不要签收、不要替别人代收；名单每夜更新。处置：追查邮局入口与送信路线，阻断投递。关联诡异：鬼邮局、邮差。','鬼邮局,邮差,送信,名单,死期',1
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='AJ-002');
 INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,`content`,`tags`,`starred`)
-SELECT 'AJ-003','地铁 13 号线','案件','S','🚇','整条线路在无乘客时段自行运行，站台监控拍到车厢里坐满"人"。','背景：调度中心无法联系司机。沿线六个站同时报告。收容局已列为最高优先级，禁止一切民间接近。','地铁,群体,最高优先级',1
+SELECT 'AJ-003','大昌市 · 鬼湖事件','案件','S','🌊','城郊废弃水库一夜成“湖”，水面下浮着不属于任何人的尸体，打捞者无一生还。','背景：鬼湖形成后水面不断扩大，湖中灵异可把靠近者拖入水底；潜水与打捞均告失败。规律：无风起浪、水面倒映出不该有的建筑时立即远离；不要触碰湖中漂来的东西。处置：以 S 级标准封锁湖区，禁止任何民间靠近。关联诡异：鬼湖、湖中水鬼。','鬼湖,水库,封锁,水鬼,最高优先级',1
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='AJ-003');
 
 -- ---------- 档案总表：线索笔记（全局示范笔记） ----------
@@ -449,37 +500,68 @@ INSERT INTO `gx_codex` (`code`,`title`,`category`,`risk_level`,`icon`,`summary`,
 SELECT 'BJ-002','侵蚀初期自查清单','笔记','D','📝','如何判断自己是否已被侵蚀：照镜子时先看影子。','笔记：① 影子是否比身体先动；② 对疼痛的反应是否延迟；③ 是否开始听见不存在的呼吸声。出现两项以上，立即返回据点压制。','侵蚀,自查,影子',0
 WHERE NOT EXISTS (SELECT 1 FROM `gx_codex` WHERE `code`='BJ-002');
 
--- ---------- 委托任务 ----------
+-- ---------- 委托任务（2026-12-22 全部改为《神秘复苏》原著/同人事件） ----------
+-- 先清掉旧版非原著事件种子（按旧标题删，删完即无匹配，可反复执行；不动玩家自行产生的数据）
+DELETE FROM `gx_commission` WHERE `title` IN (
+  '深夜写字楼 · 异常回声','午夜电梯 · 负一层调查','红衣站台 · 末班车','枯井低语 · 高危收容',
+  '回声教室 · 笔录收集','走廊尽头 · 多出的门','地铁十三号线 · 空车','长明公寓 · 404 不灭灯',
+  '深夜电台 · 点歌人','殡仪馆 · 第七具'
+);
+-- 清理指向已删除委托的孤儿记录（演示记录），避免历史里出现不存在的委托
+DELETE FROM `gx_user_commission` WHERE `commission_id` NOT IN (SELECT `id` FROM `gx_commission`);
+
+-- ▼ 委托页事件（8 条，不关联任何鬼域：只出现在「委托」页，不会进探索页）
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '深夜写字楼 · 异常回声','城西金融大厦 17 层','D','保洁称夜间空楼层传来打字声，需确认是否存在低位诡异。','低','避开 23:00 后的电梯，随身带封印胶带。',80,'写字楼监控显示，17 层在凌晨亮灯但无人打卡。三层楼梯间发现一地打印纸，每张都写着同一句话："他还在打字"。初步判定为执念型低位诡异，建议双人侦查。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='深夜写字楼 · 异常回声');
+SELECT '城东网吧 · 敲门录音','大昌市城东 · 逐日网吧','C','一段七秒的敲门录音在网吧与小区群里疯传，听过的人都在第三天夜里听见自家门被敲响，需溯源回收。','中','不要把录音外放，不要戴耳机听超过一秒；已听过的人当晚别独处。',190,'录音只有七秒：咚、咚、咚三声，画面一片漆黑。传播的人只当是搞笑音频，却不知道这正是鬼敲门诅咒的扩散方式——听到敲门声即被标记，第三天夜里它会准时找上门。音频版诅咒只能覆盖低级目标，堵住耳朵就能隔绝，删干净所有源文件是眼下唯一的办法。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='城东网吧 · 敲门录音');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '午夜电梯 · 负一层调查','老城区锦绣公寓','B','调查 3:33 停靠负一层的电梯，寻找失踪住户线索。','中','切勿在镜中回头；携带噬影烛台。',220,'该公寓电梯加装监控后， footage 显示在 3:33 电梯门在无人的情况下打开，随后 closed。两名住户在进入电梯后再未出现。与档案 GX-001 强关联。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='午夜电梯 · 负一层调查');
+SELECT '大昌市妇幼保健院 · 夜半婴啼','大昌市 · 妇幼保健院旧产房','C','旧产房夜半传出婴儿啼哭，有人看见青黑色婴孩贴着地面爬行，需确认鬼婴处在哪个成长阶段。','中','别与它对视；别让它的皮肤碰到你；听见哭声别循声去找。',180,'鬼婴是一种会「长大」的灵异：第一阶段只能被看见；第二阶段开始触碰；第三阶段声音就能索命；第四阶段吐纳阴霾、吞噬其他厉鬼。它来自一名死去的负责人体内。趁着它还没「听见」，封锁旧产房，还来得及。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='大昌市妇幼保健院 · 夜半婴啼');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '红衣站台 · 末班车','南郊废弃火车站','A','在末班车时段观察红衣人规律，评估封锁必要性。','高','禁止对视；备好信号屏蔽器。',480,'末班车时刻表上没有这趟车，但每月农历十五必定出现。曾有一名调查员应答了红衣人的问话，三日后在自家镜中发现自己的倒影穿着红衣。档案 GX-002。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='红衣站台 · 末班车');
+SELECT '民国古宅 · 鬼橱交易','大昌市 · 城中村拆迁区民国古宅','B','拆迁工地挖出一栋民国古宅，西厢的古董木橱能实现愿望，先后三名拾荒者暴富后横死，需查封。','高','别对着木橱许愿；若已经许愿，别回头再提第二个条件。',300,'鬼橱立在西厢第二间，漆皮剥落，橱门总关不严。它会先让你替它做两件事，做完便满足你一个愿望——可它给的每样东西，都会从别处扣走。当年有人在典当行吃过它的亏，反手逼着老板高价收下一枚金戒指。得一切，亦失一切。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='民国古宅 · 鬼橱交易');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '枯井低语 · 高危收容','北郊荒村古井','S','井底持续传来呼唤声，需 S 级调查员执行封印。','极高','需 3 枚以上意识锚点；至少两人同行。',1200,'水位异常上涨，声波分析显示呼唤声与失踪者声纹高度吻合。此前一支三人小队进入后仅一人撤离，精神状态不稳定，反复念叨"下面很暖和"。档案 GX-005，最高优先级。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='枯井低语 · 高危收容');
+SELECT '老城区夜路 · 鬼喊人','大昌市老城区 · 背街小巷','B','夜班工人下班途中接连失踪，幸存者说身后有人喊自己小名，一回头就昏了过去，需查清鬼喊人规律。','高','听见身后喊名字，别回头、别应声、别停下。',280,'鬼喊人从不露面，只在身后用最熟悉的声音喊你的名字——可能是母亲的、同事的，甚至是你自己的。只要回头，就再也回不来了。幸存者说，它喊的第二声会变成你心里最放不下的那个人。应对方法只有一个：不回头一直走，走到灯亮的地方，或者借镜子看清身后。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='老城区夜路 · 鬼喊人');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '回声教室 · 笔录收集','第七中学旧教学楼','C','夜间进入空教室，记录诡异朗读的规则细节。','中','听到名字勿回应；堵耳计数。',150,'教学楼三层东侧教室，每晚 21:00 准时响起齐读声。录音设备拾取到的内容为一本不存在的教材。与案件 AJ-001 关联，需补充规则笔记。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='回声教室 · 笔录收集');
+SELECT '凯撒大酒店 · 十三号房','大京市 · 凯撒大酒店','A','停业酒店十三号房与三十一号房长期挂维修，住客能听见劈柴声，需入内查明旧铁炉与柴刀鬼的来历。','极高','别碰发绿的炉火；听见劈柴声，先退进亮绿灯的房间。',480,'凯撒大酒店表面停业多年，内里却像一座关押厉鬼的炉膛。十三号房的旧铁炉烧着不发烫的绿火，能灼烧、压制体内的灵异；过道里游荡着扛柴刀的守门人，听见劈柴声就说明他闻到了生人气。有人留下的字条只写着三十一号房，而鬼橱给出的却是十三号——两个房间都在同一座酒店里。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='凯撒大酒店 · 十三号房');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '走廊尽头 · 多出的门','城北旧居民楼 4 层','C','每层走廊尽头都多出一扇门，门牌号是房号的两倍，需核实规则。','中','勿开陌生门；门牌号翻倍者一律回避。',180,'多名住户报称四层走廊尽头凭空多出一扇暖光小门，门牌恰为自己房号的两倍。物业图纸上该位置是承重墙。前一名调查员开门后失踪，只在楼梯间留下鞋。与档案 GX-003 强关联。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='走廊尽头 · 多出的门');
+SELECT '凯撒大酒店 · 停不下的八音盒','大京市 · 凯撒大酒店二层音乐厅','A','二层音乐厅半夜自己响起钢琴曲，听过的人被一段停不下来的曲子缠上，需找到琴声与八音盒的关联。','极高','别让音乐停下；曲子结束前必须找到下一只八音盒。',500,'音乐厅中央摆着一架无人弹奏的黑色钢琴，琴键自己沉浮。这段曲子被刻进八音盒后成了要命的诅咒：音乐不停，人就死不了；可曲子总有放完的时候，音乐一停，听的人必死无疑。有人亲手把八音盒交出去时只说了一句：能撑几天，看它心情。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='凯撒大酒店 · 停不下的八音盒');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '地铁十三号线 · 空车','地铁 13 号线末班时段','S','无乘客时段列车自行运行，车厢坐满低头的人，需登车调查。','极高','禁止对视与应答；至少备两枚意识锚点。',1100,'调度中心无法联系司机，13 号线在无乘客时段自行发车。站台监控拍到车厢里坐满低头乘客，却没有一人购票进站。列车会报出时刻表上不存在的新站名。收容局列为最高优先级，与案件 AJ-003 关联。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='地铁十三号线 · 空车');
+SELECT '荒岭鬼宅 · 干尸新娘','小春市 · 荒岭鬼宅','S','荒岭深处一座木宅终年挂着两盏红灯笼，投宿的男子全被留下成亲，需核验鬼新娘的招魂规律。','极高','别应宅内唤名；红灯笼灭后别进正堂；别掀新娘盖头。',1100,'木宅正厅点着红烛，凤冠霞帔的新娘端坐在喜床上，盖头下却是一具干尸。它会招魂——叫你的名字、唤你的祖辈，把人硬拖进这场办不完的婚事里；招魂时甚至无视鬼域，还能召来别的厉鬼作陪嫁。门楣上那两盏红灯笼，就是它挑新郎的眼睛。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='荒岭鬼宅 · 干尸新娘');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '长明公寓 · 404 不灭灯','城东长明公寓 404','B','404 的灯从未熄灭，搬走者皆称被注视，需确认附着源头。','中','灯灭时闭眼；勿应屋内呼唤。',260,'物业拒绝进入 404，称该户灯从三年前搬入起就没灭过。多名租客搬走时都说「它还在看着我」。电工三次检修记录到灯灭，每次睁眼的人次日都未下楼。判定为低位窥视型附着，已在封印中。与案件 AJ-002 关联。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='长明公寓 · 404 不灭灯');
+SELECT '东海 · 幽灵船','东海 · 无风海域','S','海雾最浓时浮出一艘无灯旧船，航海图只在浮现前五分钟显现坐标，船长在等一个接舵的人。','极高','别接船长的舵；听见雾笛声远离船舷；过时不要再登船。',1200,'幽灵船没有灯，船身斑驳，甲板上堆着不属于这个年代的旧物。它只在海雾最浓时浮现，航海图提前五分钟才会显出坐标。船长在船上等了很久，只想找个人替他把舵。曾经有一辆灵异公交与它迎面对撞——那一撞，让半辆公交的司机彻底死机。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='东海 · 幽灵船');
+
+-- ▼ 可探索鬼域的探查委托（8 条，由下方 gx_realm 的 commission_id 关联；不进委托页）
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '深夜电台 · 点歌人','市广播电台旧直播室','A','深夜频率接到无号码来电，点播的歌是唱给活人的，需溯源。','高','勿报名姓；勿应答点歌。',520,'旧直播室在停播多年后于凌晨自动开机。值班录音里有一个没有号码的来电，点播的歌曲恰好都是当日失踪者的最爱。台长手谕写着：念到名字就关收音机，问点什么歌就挂断。与档案 GX-006 关联。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='深夜电台 · 点歌人');
+SELECT '西郊仓库事件【鬼绳】· 探查','大昌市西郊 · 废弃纺织仓库','C','废弃仓库夜夜传出绳索拖地声，梁上垂着打转的绳圈，疑为鬼绳作祟，需查清源头并封存。','中','听见绳索拖地声勿抬头；绳圈垂到头顶前滚出三米。',160,'仓库深处的绳垛夜里自己动了。鬼绳以草绳为媒介，套住谁的脖子就勒死谁，复苏后漫天绳索索命。黄金不受鬼力侵扰，用金箔裹住草绳便能将它封存带走。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='西郊仓库事件【鬼绳】· 探查');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
-SELECT '殡仪馆 · 第七具','市殡仪馆冷藏间','B','冷藏柜第七具每晚自行回来，第六格永远空着，需清点封存。','中','勿开第六格；勿看第七具的脸。',240,'交接簿上每日清点均为六具，但夜班守夜人称每晚多出一具，且都长着熟人的脸。第六格冷藏柜常年空置却传来敲击声。守夜人留下字条：别敲回去，别停步，别看脸。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='殡仪馆 · 第七具');
+SELECT '航班鬼掐人事件【鬼手】· 探查','大昌市飞往大京市的夜航航班','C','夜航客舱有乘客被看不见的手掐住脖颈窒息，需登机查明源头并关押。','中','脖颈发紧先低头护喉；听见耳边低低数数立刻离座。',170,'巡航之后客舱灯暗下来，有乘客突然像被看不见的手掐住脖子，指缝间全是青紫指印。鬼手依附在座椅与阴影里，专挑松懈的乘客下手。有人在这一航班上将它关押，后来还把这只手与别的东西拼在了一起。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='航班鬼掐人事件【鬼手】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
+SELECT '九栋 301 室事件【人偶娃娃】· 探查','老城区九栋居民楼 301 室','C','301 室住户接连失踪，屋内一具人偶娃娃被反复锁进柜子却总换位置，需核实触媒与摧毁之法。','中','勿碰人偶的头发与衣物；锁进柜子后别再开门。',150,'301 室空置多年，有人误触了人偶娃娃的触媒，从此被它盯上。它会顺着门缝、衣柜、床底一点点靠近；夜里还会在柜子里唱童谣。唯有彻底破坏人偶本体，才能摆脱它。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='九栋 301 室事件【人偶娃娃】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
+SELECT '民国旧宅事件【鬼镜】· 探查','城南 · 民国旧宅地下收藏室','B','旧宅地窖立着一面民国大镜，镜中人影会自己行动，此前对镜留影者再未出来，需调查这具容器。','高','镜中倒影先动立刻背身；不要对着镜子数人。',300,'这面镜子并不只是灵异物品——它是民国时期驭鬼者用来关押厉鬼的容器。镜中封存着数道影子，它们记得自己死时的模样。想借镜复生，必须有人在外接应，代价是放出镜中的一只鬼。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='民国旧宅事件【鬼镜】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
+SELECT '大京市酒店事件【报纸鬼】· 探查','大京市 · 旧酒店 8 层档案室','B','酒店住客陆续忘记自己的姓名与亲属，只反复念叨一张不存在的报纸，需查清染血旧报纸来源。','高','勿读寻人启事；勿在报纸空白处签下名字。',320,'一份染血的旧报纸叠在档案室铁柜里，报头日期无法辨认。被它拓过脸的人，记忆会像铅字一样被重排。报纸鬼一直在找一张脸——千万别让自己的脸出现在版面上，更别在空白处签下名字。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='大京市酒店事件【报纸鬼】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
+SELECT '中山市事件【人头气球】· 探查','中山市 · 老城区夜空','A','中山市夜空飘起成片红气球，气球下吊着人形轮廓，有驭鬼者抬头后当场被带走，需查明规律。','极高','别抬头直视气球下的东西；细线缠上手腕别扯。',450,'红气球不是凶器，恰恰相反：它把厉鬼系住、吊离地面，飞得越高压得越稳。可它不认人——只要身上带着灵异气息，一经确认就会被当成厉鬼一起吊走。中山市上空已飘着上百只，没人知道它们要把什么带去哪里。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='中山市事件【人头气球】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
+SELECT '小春市荒岭事件【哭坟鬼】· 探查','小春市 · 荒岭坟场','A','荒岭坟场夜里传来成片哭声，靠近者跟着落泪而亡，需查清坟丘位置与哭声规律。','极高','听见哭声立刻背离声源走；别哭、别停留。',480,'荒岭坟场中央有一座新坟，孝衣白帽、白布遮脸的身影跪在坟前。哭声一起，周围人便跟着落泪，落泪者当场毙命。它没有鬼域，但哭声优先级极高，会先杀离它最近的活人，且人越多、空间越小，哭声叠得越快。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='小春市荒岭事件【哭坟鬼】· 探查');
+INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`)
+SELECT '老城区寿衣铺事件【鬼衣】· 探查','老城区 · 福寿寿衣铺','B','寿衣铺橱窗里那套旧寿衣夜里会自己换位置，试穿者刀枪不入，数日后却成了铺里的新模特，需查封。','高','切莫试穿；已经穿上的别硬扒，先解左襟第三颗扣。',310,'老板说这套寿衣是老主顾生前定下的，没来得及取。穿上的人刀枪不入、水火不侵，可它每时每刻都在把活人往里「收」：先是怕冷，后是关节僵硬，最后脸色像纸扎。等它彻底收紧，宿主就成了新的鬼衣。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='老城区寿衣铺事件【鬼衣】· 探查');
+
 -- 禁忌区 10 个具名鬼的探查委托
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '第七高中事件【敲门鬼】· 探查','第七高中','S','高中接连出事，走廊传出诡异敲门声，进入校园探查源头。','极高','听见敲门声即被标记，身上长尸斑持续走向死亡。',1200,'校内监控拍到空走廊里有人形轮廓停在门前，随后敲门声响起。凡听到者，第三天开始皮肤出现尸斑，医学无法解释。本源级诡异，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='第七高中事件【敲门鬼】· 探查');
 INSERT INTO `gx_commission` (`title`,`location`,`risk_level`,`briefing`,`erosion_risk`,`risk_notes`,`reward_coins`,`dossier`) SELECT '弘法寺地下事件【鬼眼】· 探查','弘法寺地下','S','寺庙下方封闭地下鬼域，前人进入无一生还，探查这只灵异。','极高','十层鬼域，制造幻觉、冻结目标、操控空间，探查压制极强。',1200,'弘法寺下方发现一处不存在的地宫入口，踏入者眼前会展开层层幻境。据说鬼眼共有十层鬼域，越往下越难自拔。本源级诡异，无法消灭。' WHERE NOT EXISTS (SELECT 1 FROM `gx_commission` WHERE `title`='弘法寺地下事件【鬼眼】· 探查');
@@ -592,44 +674,50 @@ INSERT INTO `gx_record` (`username`,`type`,`title`,`detail`)
 SELECT 'admin','历程','加入收容局','正式成为三级调查员，第一次领取委托。'
 WHERE NOT EXISTS (SELECT 1 FROM `gx_record` WHERE `username`='admin' AND `title`='加入收容局');
 INSERT INTO `gx_record` (`username`,`type`,`title`,`detail`)
-SELECT 'admin','历程','破译午夜电梯规则','成功识别镜像禁忌，全员撤离。'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_record` WHERE `username`='admin' AND `title`='破译午夜电梯规则');
+SELECT 'admin','历程','完成首次鬼域收容','依照规则封存了鬼绳，全员撤离。'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_record` WHERE `username`='admin' AND `title`='完成首次鬼域收容');
 INSERT INTO `gx_record` (`username`,`type`,`title`,`detail`)
 SELECT 'admin','危机','第一次鬼化预警','侵蚀度一度冲到 47%，靠两枚锚点稳住。'
 WHERE NOT EXISTS (SELECT 1 FROM `gx_record` WHERE `username`='admin' AND `title`='第一次鬼化预警');
 
 -- 一条示范委托记录（历史）
 INSERT INTO `gx_user_commission` (`username`,`commission_id`,`title`,`location`,`risk_level`,`outcome`)
-SELECT 'admin',(SELECT `id` FROM `gx_commission` WHERE `title`='深夜写字楼 · 异常回声'),'深夜写字楼 · 异常回声','城西金融大厦 17 层','D','收容成功'
-WHERE NOT EXISTS (SELECT 1 FROM `gx_user_commission` WHERE `username`='admin' AND `title`='深夜写字楼 · 异常回声' AND `outcome`='收容成功');
+SELECT 'admin',(SELECT `id` FROM `gx_commission` WHERE `title`='城东网吧 · 敲门录音'),'城东网吧 · 敲门录音','大昌市城东 · 逐日网吧','C','收容成功'
+WHERE NOT EXISTS (SELECT 1 FROM `gx_user_commission` WHERE `username`='admin' AND `title`='城东网吧 · 敲门录音' AND `outcome`='收容成功');
 
 -- ============================================================
 -- 探索鬼域目录（三分区）
 -- ============================================================
--- ---------- 可探索鬼域：低阶诡异、破解规则契约收服、风险较低 ----------
+-- ---------- 可探索鬼域（2026-12-22 全部改为《神秘复苏》原著/同人事件，共 8 个） ----------
+-- 先清掉旧版非原著鬼域（按旧名称删，删完即无匹配，可反复执行）
+DELETE FROM `gx_realm` WHERE `code` IN ('R-01','R-02','R-03','R-04','R-05') AND `name` IN (
+  '第七中学事件【朗读者】','金融大厦事件【打字者】','旧居民楼事件【门后客】',
+  '长明公寓事件【窥灯者】','殡仪馆事件【守夜人】'
+);
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-01','第七中学事件【朗读者】','explore','D','🏫','第七中学旧教学楼三层','空教室里的齐读声与不存在的教材','游荡低阶诡异 ×3','入夜后桌椅空无一人，朗读声却准时响起。低阶执念型诡异聚集，适合新人练习破译。','听到名字勿回应，堵耳计数至声停。','破译规则后可尝试契约收服，低阶诡异成功率较高。','诡币 · 规则笔记 · 低阶契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='回声教室 · 笔录收集'),10
+SELECT 'R-01','西郊仓库事件【鬼绳】','explore','C','🪢','大昌市西郊 · 废弃纺织仓库','夜里拖行的草绳与悬空的绳圈','游荡低阶诡异 ×2','仓库深处的绳垛夜里自己动了，一根打了死结的草绳垂在梁上打转，像在等谁的脖子。','听见绳索拖地声勿抬头；绳圈垂到头顶前滚出三米；被勒住别挣扎。','鬼绳可契约收服，属性血，可驱使草绳缚住目标一瞬。','诡币 · 规则笔记 · 血属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='西郊仓库事件【鬼绳】· 探查' LIMIT 1),10
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-01');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-02','金融大厦事件【打字者】','explore','D','⌨️','城西金融大厦 17 层','深夜空楼层持续的打字声','游荡低阶诡异 ×2','监控显示凌晨亮灯却无人打卡，楼梯间散落写着同一句话的打印纸。','避开 23:00 后的电梯，随身带封印胶带。','执念型残焰诡异，契约后可驱使微光驱散阴影。','诡币 · 残焰诡异契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='深夜写字楼 · 异常回声'),20
+SELECT 'R-02','航班事件【鬼手】','explore','C','✋','大昌市飞往大京市的夜航航班','看不见的手与脖颈上的青紫指印','游荡低阶诡异 ×2','巡航后客舱灯暗下，有人捂着脖子尖叫，指缝间全是青紫指印。','脖颈发紧先低头护喉；耳边传来数数声立刻离座；灯亮时别换座。','鬼手可契约，属性影，可隔空掐锁目标咽喉。','诡币 · 规则笔记 · 影属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='航班鬼掐人事件【鬼手】· 探查' LIMIT 1),20
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-02');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-03','旧居民楼事件【门后客】','explore','C','🚪','城北旧居民楼 4 层','走廊尽头凭空多出的暖光小门','游荡中阶诡异 ×2','每层走廊尽头多出一扇门，门牌是房号的两倍，图纸上却是承重墙。','勿开陌生门；门牌号翻倍者一律回避。','门后客可契约收服，属性影，善穿门移形。','诡币 · 影属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='走廊尽头 · 多出的门'),30
+SELECT 'R-03','九栋 301 室事件【人偶娃娃】','explore','C','🎎','老城区九栋居民楼 301 室','被锁进柜里还会自己换位置的人偶','游荡低阶诡异 ×1','301 室衣柜每晚传出木头碰撞声，打开柜门，人偶娃娃坐在里面，正朝你看。','别碰它的头发与衣物；锁进柜子后别再开门；童谣一响立刻离开。','人偶娃娃可契约，属性梦，能把人拖进它的童谣里。','诡币 · 线索笔记 · 梦属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='九栋 301 室事件【人偶娃娃】· 探查' LIMIT 1),30
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-03');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-04','长明公寓事件【窥灯者】','explore','B','💡','城东长明公寓 404','从不熄灭的灯与注视感','游荡中阶诡异 ×1','灯从三年前就没灭过，搬走者都说「它还在看着我」。','灯灭时闭眼；勿应屋内呼唤。','窥灯者可契约，属性火，凝视可压制低阶诡异。','诡币 · 火属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='长明公寓 · 404 不灭灯'),40
+SELECT 'R-04','民国旧宅事件【鬼镜】','explore','B','🪞','城南 · 民国旧宅地下收藏室','镜中自己会动的人影','游荡中阶诡异 ×2','地窖立着一面等身大镜，镜里的房间比现实多一扇门，门后站着人。','倒影先动立刻背身；镜中人多出来别数第二遍；别把手贴上镜面。','镜中鬼可契约，属性梦，能把人拖进镜面另一侧。','诡币 · 旧宅笔记 · 梦属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='民国旧宅事件【鬼镜】· 探查' LIMIT 1),40
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-04');
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
-SELECT 'R-05','殡仪馆事件【守夜人】','explore','B','🕯️','市殡仪馆冷藏间','每晚自行回来的第七具','游荡中阶诡异 ×1','交接簿每日六具，夜班却称每晚多出一具，长着熟人的脸。','勿开第六格；勿看第七具的脸。','守夜人可契约，属性雾，可作替身挡一次侵蚀。','诡币 · 雾属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='殡仪馆 · 第七具'),50
+SELECT 'R-05','大京市酒店事件【报纸鬼】','explore','B','📰','大京市 · 旧酒店 8 层档案室','铁柜里自己翻页的染血旧报纸','游荡中阶诡异 ×2','档案室的铁柜半夜传出翻页声，一份旧报纸摊在桌上，铅字正自己重排。','别看寻人启事；别在空白处签名；报纸自己翻页就扣住离开。','报纸鬼可契约，属性影，可短暂篡改目标记忆。','诡币 · 旧报纸残页 · 影属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='大京市酒店事件【报纸鬼】· 探查' LIMIT 1),50
 WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-05');
-
--- 统一命名兜底：已有库执行时同步更新探索区名称
-UPDATE `gx_realm` SET `name`='第七中学事件【朗读者】' WHERE `code`='R-01';
-UPDATE `gx_realm` SET `name`='金融大厦事件【打字者】' WHERE `code`='R-02';
-UPDATE `gx_realm` SET `name`='旧居民楼事件【门后客】' WHERE `code`='R-03';
-UPDATE `gx_realm` SET `name`='长明公寓事件【窥灯者】' WHERE `code`='R-04';
-UPDATE `gx_realm` SET `name`='殡仪馆事件【守夜人】' WHERE `code`='R-05';
-
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
+SELECT 'R-17','中山市事件【人头气球】','explore','A','🎈','中山市 · 老城区夜空','吊着人形轮廓的红气球群','游荡高危诡异 ×3','夜色里成百上千只红气球浮在半空，细线那头连着听不清的呼吸声。','别抬头直视气球下的东西；收起身上的灵异气息装普通人；细线缠腕别扯。','人头气球可契约，属性时，能把目标短暂吊离地面压制。','诡币 · 高额回报 · 时属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='中山市事件【人头气球】· 探查' LIMIT 1),60
+WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-17');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
+SELECT 'R-18','小春市荒岭事件【哭坟鬼】','explore','A','🕯️','小春市 · 荒岭坟场','孝衣白帽跪伏坟头的身影','游荡高危诡异 ×2','荒岭坟场尽头跪着穿孝衣的身影，白布遮脸，哭声一起整片坟场都跟着回响。','听见哭声立刻背离声源走；别哭别落泪；远离哭得最响的人。','哭坟鬼可契约，属性雾，遮脸布一响便压得目标泪流不止。','诡币 · 高额回报 · 雾属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='小春市荒岭事件【哭坟鬼】· 探查' LIMIT 1),70
+WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-18');
+INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
+SELECT 'R-19','老城区寿衣铺事件【鬼衣】','explore','B','🥻','老城区 · 福寿寿衣铺','橱窗里会自己换位置的玄色旧寿衣','游荡中阶诡异 ×1','寿衣铺橱窗里立着一套玄色旧寿衣，没人穿它，袖口却在夜里动了一下。','别试穿旧寿衣；穿上后别硬扒，先解左襟第三颗扣；听见夸合身立刻走。','鬼衣可契约，属性血，可披身挡下一次致命攻击。','诡币 · 寿衣铺旧账本 · 血属性契约机会',(SELECT `id` FROM `gx_commission` WHERE `title`='老城区寿衣铺事件【鬼衣】· 探查' LIMIT 1),80
+WHERE NOT EXISTS (SELECT 1 FROM `gx_realm` WHERE `code`='R-19');
 -- ---------- 中立特殊鬼域：鬼当铺（唯一不进入副本的鬼域，支持交易） ----------
 INSERT INTO `gx_realm` (`code`,`name`,`zone`,`risk_level`,`icon`,`location`,`ghost_desc`,`ghost_count`,`intro`,`rule_hint`,`contract_hint`,`reward_desc`,`commission_id`,`sort`)
 SELECT 'R-06','鬼当铺','pawn','特','🏮','两界之间的长明巷','柜台后的东西没有脸','不见底的货架','诡异无法消灭，交易只有生死博弈，不存在善意。你提出线索、契机或灵异物品，它便开出对等价值的任务——价值越高，代价越重。','提出所求须以任务相换；交易一旦达成，生死自负。','鬼当铺不收容、不契约，只做等价交换。镇魂鬼墨等流通物可在此换取。','所求之物 · 对等任务 · 生死自负',NULL,10
@@ -660,23 +748,65 @@ UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `t
 UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='灵异班车事件【鬼公交】· 探查' LIMIT 1) WHERE `code`='R-15';
 UPDATE `gx_realm` SET `commission_id`=(SELECT `id` FROM `gx_commission` WHERE `title`='陈家庄事件【半面尸】· 探查' LIMIT 1) WHERE `code`='R-16';
 
+-- ---------- 鬼域档案补充字段（别名/类别/生还率/回报清单/危险度；幂等 UPDATE，新老库都生效） ----------
+-- 可探索鬼域
+UPDATE `gx_realm` SET `alias`='绳垛索命', `category`='民俗类 · 废弃纺织仓库', `danger`=32 WHERE `code`='R-01';
+UPDATE `gx_realm` SET `alias`='机舱里的手', `category`='交通类 · 夜航客机', `danger`=34 WHERE `code`='R-02';
+UPDATE `gx_realm` SET `alias`='衣柜娃娃', `category`='民居类 · 老式居民楼', `danger`=30 WHERE `code`='R-03';
+UPDATE `gx_realm` SET `alias`='镜中多出的门', `category`='古宅类 · 民国地窖', `danger`=52 WHERE `code`='R-04';
+UPDATE `gx_realm` SET `alias`='自己翻页的报纸', `category`='报刊类 · 酒店档案室', `danger`=54 WHERE `code`='R-05';
+UPDATE `gx_realm` SET `alias`='红气球', `category`='都市类 · 老城夜空', `danger`=74 WHERE `code`='R-17';
+UPDATE `gx_realm` SET `alias`='坟头孝衣', `category`='民俗类 · 荒岭坟场', `danger`=76 WHERE `code`='R-18';
+UPDATE `gx_realm` SET `alias`='橱窗里的寿衣', `category`='民俗类 · 寿衣老铺', `danger`=56 WHERE `code`='R-19';
+-- 中立区：鬼当铺
+UPDATE `gx_realm` SET `alias`='长明巷柜台', `category`='中立类 · 两界之间', `danger`=60 WHERE `code`='R-06';
+-- 禁忌高危鬼域（生还率 / 高额回报 / 危险度）
+UPDATE `gx_realm` SET `alias`='七秒敲门声', `category`='校园类 · 第七高中', `survival_rate`='0.4%',
+  `rewards`='一座被鬼域吞没的旧教学楼坐标|敲门鬼杀人规律的原始记载|S 级本源契约机会（近乎死局）', `danger`=96 WHERE `code`='R-07';
+UPDATE `gx_realm` SET `alias`='十层鬼域', `category`='寺庙类 · 弘法寺地下', `survival_rate`='0.2%',
+  `rewards`='鬼眼凝视的封存法|十层鬼域的层层构造图|S 级本源契约机会（近乎死局）', `danger`=98 WHERE `code`='R-08';
+UPDATE `gx_realm` SET `alias`='影子里的无头人', `category`='都市类 · 富仁商场 / 黄岗村', `survival_rate`='0.3%',
+  `rewards`='被吞噬者的能力残片|鬼影潜行规律的原始记载|S 级本源契约机会', `danger`=97 WHERE `code`='R-09';
+UPDATE `gx_realm` SET `alias`='灵堂棺椁', `category`='村落类 · 黄岗村', `survival_rate`='0.5%',
+  `rewards`='吞噬灵异碎片成长的法门|鬼差巡逻路线图|S 级本源契约机会', `danger`=95 WHERE `code`='R-10';
+UPDATE `gx_realm` SET `alias`='六点熄灯', `category`='中立类 · 旧民国邮局', `survival_rate`='1.2%',
+  `rewards`='寄往任意地址的一封信（仅一次）|一件被退回的「死信」|鬼邮局信使的规矩抄本', `danger`=90 WHERE `code`='R-11';
+UPDATE `gx_realm` SET `alias`='画中世界', `category`='古宅类 · 桃源古宅', `survival_rate`='0.1%',
+  `rewards`='画中一页（可带走的一小块鬼域）|一门失传的「入画」手段|画中傀儡的名单', `danger`=99 WHERE `code`='R-12';
+UPDATE `gx_realm` SET `alias`='沉水棺椁', `category`='水域类 · 黑水湖', `survival_rate`='0.3%',
+  `rewards`='湖底沉物（任取一件灵异物品）|「水鬼」杀人规则的原始记载|一封被湖水封存的旧信', `danger`=98 WHERE `code`='R-13';
+UPDATE `gx_realm` SET `alias`='黑色阴霾', `category`='城市类 · 大昌市', `survival_rate`='0.2%',
+  `rewards`='成形前的阴霾样本|饿死鬼标记与追声规律|S 级本源契约机会（近乎死局）', `danger`=99 WHERE `code`='R-14';
+UPDATE `gx_realm` SET `alias`='无站班车', `category`='交通类 · 移动车厢', `survival_rate`='3.5%',
+  `rewards`='一次跨鬼域通行资格|鬼公交的乘车守则|半张未到站的旧车票', `danger`=82 WHERE `code`='R-15';
+UPDATE `gx_realm` SET `alias`='半张脸', `category`='村落类 · 陈家庄', `survival_rate`='0.4%',
+  `rewards`='被削去一半的能力残片|半面尸照面规律|S 级本源契约机会', `danger`=97 WHERE `code`='R-16';
+
 -- ============================================================
 -- 鬼当铺·所求清单（提出所求 → 对等任务；价值越高任务越难）
 -- ============================================================
 INSERT INTO `gx_pawn_wish` (`code`,`name`,`category`,`value_level`,`icon`,`description`,`task_title`,`task_desc`,`task_risk`,`coin_cost`,`erosion_cost`,`default_erosion`,`reward`,`sort`)
-SELECT 'W-01','镇魂鬼墨一锭','灵异物品','低','🖋️','书写镇魂符，驾驭时可稳定诡异、抵消反噬。','取墨','前往长明公寓 404 暗格取回一锭鬼墨，全程不得应答屋内呼唤。','D',60,2,8,'鬼当铺·镇魂鬼墨 ×1',10
+SELECT 'W-01','镇魂鬼墨一锭','灵异物品','低','🖋️','书写镇魂符，驾驭时可稳定诡异、抵消反噬。','取墨','前往民国旧宅的鬼镜暗格取回一锭鬼墨，全程不得与镜中倒影对视。','D',60,2,8,'鬼当铺·镇魂鬼墨 ×1',10
 WHERE NOT EXISTS (SELECT 1 FROM `gx_pawn_wish` WHERE `code`='W-01');
 INSERT INTO `gx_pawn_wish` (`code`,`name`,`category`,`value_level`,`icon`,`description`,`task_title`,`task_desc`,`task_risk`,`coin_cost`,`erosion_cost`,`default_erosion`,`reward`,`sort`)
-SELECT 'W-02','一条失踪者的线索','线索','中','🔎','指向某位失踪住户最后出现的时间与地点。','问路','在回声教室找到不存在的教材，抄下其中写有名字的那一页。','C',120,4,14,'档案线索：失踪者下落',20
+SELECT 'W-02','一条失踪者的线索','线索','中','🔎','指向某位失踪住户最后出现的时间与地点。','问诗','在九栋 301 室找到那本写满名字的日记，抄下其中写有名字的那一页。','C',120,4,14,'档案线索：失踪者下落',20
 WHERE NOT EXISTS (SELECT 1 FROM `gx_pawn_wish` WHERE `code`='W-02');
 INSERT INTO `gx_pawn_wish` (`code`,`name`,`category`,`value_level`,`icon`,`description`,`task_title`,`task_desc`,`task_risk`,`coin_cost`,`erosion_cost`,`default_erosion`,`reward`,`sort`)
-SELECT 'W-03','一次契约契机','契机','高','🗝️','大幅提升下一次驾驭诡异的成功率，仅此一次。','替身','独自在走廊尽头的门中待到天亮，不得开启任何一扇门。','A',300,8,24,'驭鬼契机：驾驭成功率 +40%（一次）',30
+SELECT 'W-03','一次契约契机','契机','高','🗝️','大幅提升下一次驾驭诡异的成功率，仅此一次。','替身','独自在寿衣铺的试衣间待到天亮，不得试穿任何一件寿衣。','A',300,8,24,'驭鬼契机：驾驭成功率 +40%（一次）',30
 WHERE NOT EXISTS (SELECT 1 FROM `gx_pawn_wish` WHERE `code`='W-03');
 INSERT INTO `gx_pawn_wish` (`code`,`name`,`category`,`value_level`,`icon`,`description`,`task_title`,`task_desc`,`task_risk`,`coin_cost`,`erosion_cost`,`default_erosion`,`reward`,`sort`)
-SELECT 'W-04','王小明的研究手稿','灵异物品','极高','🧠','王小明关于灵异制衡与侵蚀压制的核心手稿残页。','井底取物','下到枯井取回沉在井底的手稿，全程不得张望超过三秒、不得应答呼唤。','S',700,14,36,'王小明手稿：永久压制侵蚀增速',40
+SELECT 'W-04','王小明的研究手稿','灵异物品','极高','🧠','王小明关于灵异制衡与侵蚀压制的核心手稿残页。','雾中取物','潜入幽灵船的货舱取回沉在舱底的手稿，全程不得接过船舵、不得应答雾笛。','S',700,14,36,'王小明手稿：永久压制侵蚀增速',40
 WHERE NOT EXISTS (SELECT 1 FROM `gx_pawn_wish` WHERE `code`='W-04');
+
+
+-- 老库同步：鬼当铺任务文案改为原著地点（按 code 更新，可反复执行）
+UPDATE `gx_pawn_wish` SET `task_title`='取墨',`task_desc`='前往民国旧宅的鬼镜暗格取回一锭鬼墨，全程不得与镜中倒影对视。' WHERE `code`='W-01';
+UPDATE `gx_pawn_wish` SET `task_title`='问诗',`task_desc`='在九栋 301 室找到那本写满名字的日记，抄下其中写有名字的那一页。' WHERE `code`='W-02';
+UPDATE `gx_pawn_wish` SET `task_title`='替身',`task_desc`='独自在寿衣铺的试衣间待到天亮，不得试穿任何一件寿衣。' WHERE `code`='W-03';
+UPDATE `gx_pawn_wish` SET `task_title`='雾中取物',`task_desc`='潜入幽灵船的货舱取回沉在舱底的手稿，全程不得接过船舵、不得应答雾笛。' WHERE `code`='W-04';
+UPDATE `gx_pawn_trade` SET `task_title`='问诗',`task_desc`='在九栋 301 室找到那本写满名字的日记，抄下其中写有名字的那一页。' WHERE `wish_code`='W-02' AND `status`='待履约' AND `task_title`='问路';
 
 -- 演示：admin 一笔待履约的鬼当铺交易（可在探索页直接体验履约/违约）
 INSERT INTO `gx_pawn_trade` (`username`,`wish_code`,`wish_name`,`category`,`value_level`,`icon`,`task_title`,`task_desc`,`task_risk`,`coin_cost`,`erosion_cost`,`default_erosion`,`reward`,`status`)
-SELECT 'admin','W-02','一条失踪者的线索','线索','中','🔎','问路','在回声教室找到不存在的教材，抄下其中写有名字的那一页。','C',120,4,14,'档案线索：失踪者下落','待履约'
+SELECT 'admin','W-02','一条失踪者的线索','线索','中','🔎','问诗','在九栋 301 室找到那本写满名字的日记，抄下其中写有名字的那一页。','C',120,4,14,'档案线索：失踪者下落','待履约'
 WHERE NOT EXISTS (SELECT 1 FROM `gx_pawn_trade` WHERE `username`='admin' AND `wish_code`='W-02' AND `status`='待履约');
