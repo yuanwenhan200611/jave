@@ -19,6 +19,9 @@
     <main class="ex-container ex-main">
       <!-- ================= HERO ================= -->
       <section class="ex-hero" id="top">
+        <img class="ex-hero-bg" :src="heroBg" alt="" aria-hidden="true">
+        <div class="ex-hero-shade" aria-hidden="true"></div>
+        <div class="ex-hero-fog" aria-hidden="true"></div>
         <div class="hero-eyebrow-row">
           <div class="eyebrow">MYSTERY REVIVAL · GHOST DOMAIN ARCHIVE</div>
           <div class="hero-wallet">
@@ -60,7 +63,8 @@
       <template v-else>
         <!-- ================= 壹 · 可探索鬼域 ================= -->
         <section v-if="activeZone === 'explore'" key="explore" class="ex-sec s-explore">
-          <div class="giant-num" aria-hidden="true">01</div>
+          <div class="ex-sec-bg ex-explore-bg" aria-hidden="true"><img :src="exploreBg" alt=""></div>
+          <div class="giant-num" aria-hidden="true">壹</div>
           <header class="sec-head">
             <div class="sec-kicker"><span class="cn">壹</span><span>SECTION 01 · EXPLORABLE</span></div>
             <h2 class="sec-title">可探索鬼域</h2>
@@ -110,7 +114,8 @@
 
         <!-- ================= 贰 · 鬼当铺 ================= -->
         <section v-else-if="activeZone === 'pawn'" key="pawn" class="ex-sec s-pawn">
-          <div class="giant-num green" aria-hidden="true">02</div>
+          <div class="ex-sec-bg ex-pawn-bg" aria-hidden="true"><img :src="pawnBg" alt=""></div>
+          <div class="giant-num green" aria-hidden="true">贰</div>
           <header class="sec-head">
             <div class="sec-kicker"><span class="cn">贰</span><span>SECTION 02 · NEUTRAL GROUND</span></div>
             <h2 class="sec-title brush">鬼当铺</h2>
@@ -254,7 +259,8 @@
 
         <!-- ================= 叁 · 禁忌高危鬼域 ================= -->
         <section v-else key="taboo" class="ex-sec s-taboo">
-          <div class="giant-num red" aria-hidden="true">03</div>
+          <div class="ex-sec-bg ex-taboo-bg" aria-hidden="true"><img :src="tabooBg" alt=""></div>
+          <div class="giant-num red" aria-hidden="true">叁</div>
           <header class="sec-head">
             <div class="sec-kicker"><span class="cn">叁</span><span>SECTION 03 · FORBIDDEN</span></div>
             <h2 class="sec-title">禁忌高危鬼域</h2>
@@ -399,6 +405,10 @@ import {
   gxRealms, gxPawnRequest, gxPawnSettle,
   gxAcceptCommission, gxDomainEnter
 } from '../api/gx'
+import heroBg from '../assets/ex-hero-bg.jpg'
+import exploreBg from '../assets/ex-explore-bg.jpg'
+import pawnBg from '../assets/ex-pawn-hero.jpg'
+import tabooBg from '../assets/ex-taboo-bg.jpg'
 
 const props = defineProps({ username: { type: String, required: true } })
 const emit = defineEmits(['nav', 'logout'])
@@ -709,15 +719,37 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 /* ============================================================
    HERO
    ============================================================ */
-.ex-hero { position: relative; isolation: isolate; padding: 54px 0 30px; }
+.ex-hero { position: relative; isolation: isolate; padding: 54px 0 30px; overflow: hidden; }
 .ex-hero::before {
   content: ""; position: absolute; left: 50%; top: -130px; width: 100vw; height: calc(100% + 130px);
-  transform: translateX(-50%); z-index: -1; pointer-events: none;
+  transform: translateX(-50%); z-index: -2; pointer-events: none;
   background:
     radial-gradient(58% 56% at 22% 20%, rgba(168, 23, 27, .17), transparent 70%),
     radial-gradient(46% 42% at 82% 30%, rgba(233, 228, 216, .06), transparent 70%),
     linear-gradient(180deg, #080808 0%, #050505 100%);
 }
+/* HERO 背景图（浓雾中的苍白骷髅） */
+.ex-hero-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  object-position: center 38%; z-index: -1; pointer-events: none;
+  filter: brightness(.92) contrast(1.1); transform: scale(1.05);
+  animation: exHeroZoom 28s ease-in-out infinite alternate;
+}
+@keyframes exHeroZoom { to { transform: scale(1.13) translateY(-1.4%); } }
+.ex-hero-shade {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(5, 5, 5, .9) 0%, rgba(5, 5, 5, .62) 30%, rgba(5, 5, 5, .08) 62%, rgba(5, 5, 5, .4) 100%),
+    linear-gradient(180deg, rgba(5, 5, 5, .8) 0%, rgba(5, 5, 5, .1) 22%, rgba(5, 5, 5, .12) 50%, rgba(5, 5, 5, .95) 90%, #050505 100%);
+}
+.ex-hero-fog {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; filter: blur(12px);
+  background:
+    radial-gradient(60% 38% at 20% 80%, rgba(210, 210, 210, .11), transparent 70%),
+    radial-gradient(50% 34% at 80% 90%, rgba(190, 190, 190, .08), transparent 70%);
+  animation: exFogMove 18s ease-in-out infinite alternate;
+}
+@keyframes exFogMove { to { transform: translateX(4%) translateY(-2%) scale(1.06); } }
 .hero-eyebrow-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .eyebrow { display: flex; align-items: center; gap: 14px; font-family: var(--ex-latin); font-size: 11.5px; letter-spacing: .4em; color: #c2bdb1; }
 .eyebrow::before { content: ""; width: 44px; height: 1px; background: var(--ex-red-b); flex-shrink: 0; }
@@ -799,6 +831,32 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 .s-explore { --acc: #d9d5c9; --sec-bg: #050505; }
 .s-pawn { --acc: #72ffb6; --sec-bg: #050807; }
 .s-taboo { --acc: #ff4136; --sec-bg: #060303; }
+
+/* 分区背景图通用层 */
+.ex-sec-bg {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 100vw;
+  transform: translateX(-50%); z-index: -2; pointer-events: none; overflow: hidden;
+}
+.ex-sec-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ex-sec-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+/* 壹 · 可探索鬼域：昏暗楼道（灰度 + 顶部渐隐） */
+.ex-explore-bg { height: 860px; bottom: auto; }
+.ex-explore-bg img { object-position: center 42%; opacity: .36; filter: grayscale(1) contrast(1.06) brightness(.72); }
+.ex-explore-bg::after { background: linear-gradient(180deg, rgba(5, 5, 5, .5) 0%, rgba(5, 5, 5, .3) 40%, #050505 96%); }
+/* 贰 · 鬼当铺：古旧当铺与幽绿鬼火灯笼 */
+.ex-pawn-bg img { object-position: center 55%; transform: scale(1.03); filter: saturate(1.08) contrast(1.06) brightness(.94); animation: exHeroZoom 32s ease-in-out infinite alternate; }
+.ex-pawn-bg::after {
+  background:
+    linear-gradient(180deg, rgba(4, 7, 6, .84) 0%, rgba(4, 7, 6, .1) 28%, rgba(4, 7, 6, .42) 60%, #050807 100%),
+    radial-gradient(70% 72% at 20% 58%, rgba(2, 6, 4, .88), transparent 72%);
+}
+/* 叁 · 禁忌高危鬼域：暗调高危场景 */
+.ex-taboo-bg img { object-position: center 28%; opacity: .44; filter: contrast(1.06) brightness(.8); }
+.ex-taboo-bg::after {
+  background:
+    linear-gradient(180deg, #060303 0%, rgba(6, 3, 3, .38) 22%, rgba(6, 3, 3, .55) 55%, #060303 96%),
+    radial-gradient(70% 60% at 50% 20%, transparent 30%, rgba(6, 3, 3, .78) 100%);
+}
 
 .giant-num {
   position: absolute; right: -14px; top: -52px; z-index: -1; pointer-events: none; user-select: none;
